@@ -781,3 +781,124 @@ footer code {
   max-width: 78ch;
   margin-top: 12px;
 }
+
+/* survival tab */
+
+.km .km-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.km .km-label {
+  font-family: var(--mono);
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 3px;
+}
+
+.mp-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 34px 0 6px;
+  font-size: 20px;
+  font-weight: 400;
+  border-top: 1.4px dashed var(--ink-faint);
+  padding-top: 18px;
+}
+
+.mp-swatch {
+  display: inline-block;
+  width: 26px;
+  height: 4px;
+  border-radius: 2px;
+}
+
+/* survival · treatment arms: plot and timelines packed tight */
+
+.km .km-caption {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.km-tight .mp-controls {
+  padding-bottom: 6px;
+}
+
+.km-arm {
+  border-top: 1px dashed var(--ink-faint);
+}
+
+.km-arm-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0 0 14px;
+  font-size: 11.5px;
+  color: var(--ink-soft);
+}
+
+.km-arm-head b {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.km-arm-head .mp-swatch {
+  align-self: center;
+}
+
+.mp.mp-compact {
+  margin-top: 0;
+}
+
+.km-arm-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin-top: 4px;
+}
+
+.km-arm-foot .km-caption {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+}
+
+/* zoom & pan on the shared time axis */
+
+.mp-svg {
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.mp-svg.is-panning {
+  cursor: grabbing;
+}
+
+.mp-svg.is-panning * {
+  cursor: grabbing !important;
+}
+
+/* while a gesture stretches the hand-drawn layer, keep its strokes even */
+.zoom-layer path,
+.zoom-layer line {
+  vector-effect: non-scaling-stroke;
+}
+
+.km-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.km-hit:hover {
+  fill: rgba(29, 78, 216, 0.14);
+}
+
+.mp-svg .mp-id {
+  cursor: pointer;
+}
+
+.mp-svg .mp-id:hover {
+  text-decoration: underline;
+}

@@ -14,11 +14,11 @@ const ROW1: Item[] = [
 ];
 const ROW2: Item[] = [
   { kind: 'glyph', glyph: 'dx', label: 'diagnosis', w: 18 },
-  { kind: 'glyph', glyph: 'relapse', label: 'relapse event', w: 18 },
+  { kind: 'glyph', glyph: 'relapse', label: 'relapse', w: 18 },
   { kind: 'glyph', glyph: 'surgery', label: 'surgery', w: 20 },
-  { kind: 'glyph', glyph: 'regimen', label: 'regimen window', w: 26 },
-  { kind: 'glyph', glyph: 'radiation', label: 'radiation course', w: 26 },
-  { kind: 'glyph', glyph: 'died', label: 'died', w: 16 },
+  { kind: 'glyph', glyph: 'regimen', label: 'chemo', w: 26 },
+  { kind: 'glyph', glyph: 'radiation', label: 'radiation', w: 26 },
+  { kind: 'glyph', glyph: 'died', label: 'deceased', w: 16 },
 ];
 
 const GAP = 7;

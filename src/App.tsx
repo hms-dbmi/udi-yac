@@ -8,10 +8,11 @@ import { computeCohort } from './story/cohort';
 import { deriveTrack, human } from './story/states';
 import { buildCourseBands } from './story/courses';
 import { MultiPatient } from './components/MultiPatient';
+import { KaplanMeier } from './components/KaplanMeier';
 import { buildProfiles, type AnchorId } from './story/multi';
 import type { Selection } from './selection';
 
-type ViewMode = 'single' | 'multi';
+type ViewMode = 'single' | 'multi' | 'km';
 
 export default function App() {
   const [bundle, setBundle] = useState<PcxBundle | null>(null);
@@ -103,6 +104,9 @@ export default function App() {
           <button role="tab" aria-selected={view === 'multi'} className={view === 'multi' ? 'on' : ''} onClick={() => setView('multi')}>
             multi patient
           </button>
+          <button role="tab" aria-selected={view === 'km'} className={view === 'km' ? 'on' : ''} onClick={() => setView('km')}>
+            survival
+          </button>
         </nav>
       </header>
 
@@ -128,7 +132,15 @@ export default function App() {
         </label>
       </section>
 
-      {view === 'multi' ? (
+      {view === 'km' ? (
+        <KaplanMeier
+          profiles={profiles}
+          focalId={p.id}
+          onFocus={setPatientId}
+          onAnchor={setAnchor}
+          onOpenSingle={() => setView('single')}
+        />
+      ) : view === 'multi' ? (
         <MultiPatient
           profiles={profiles}
           focalId={p.id}
@@ -136,6 +148,10 @@ export default function App() {
           anchor={anchor}
           onAnchor={setAnchor}
           onOpenSingle={() => setView('single')}
+          onOpenPatient={(id) => {
+            setPatientId(id);
+            setView('single');
+          }}
         />
       ) : (
         <>
@@ -181,12 +197,6 @@ export default function App() {
             )}
             <li>
               imaging, pathology, specimens, labs, CSF, performance status, trial enrollment, clinical notes
-            </li>
-            <li>
-              the second lane group, <em>where it happened</em>, does not appear:{' '}
-              {cohort.multiSitePatients === 0
-                ? `all ${cohort.patientsScanned.toLocaleString()} patients in this drop carry a single organization_name, so no trajectory crosses institutions`
-                : `only ${cohort.multiSitePatients.toLocaleString()} of ${cohort.patientsScanned.toLocaleString()} patients have rows from more than one institution`}
             </li>
           </ul>
         </div>

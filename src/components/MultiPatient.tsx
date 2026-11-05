@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { stretchTransform, useSettled, useTimeZoom } from './useTimeZoom';
 import rough from 'roughjs';
 import type { EventType } from '../core';
 import { DAYS_PER_YEAR } from '../core';
@@ -27,6 +28,30 @@ interface Props {
   anchor: AnchorId;
   onAnchor: (a: AnchorId) => void;
   onOpenSingle: () => void;
+  /** start the roster on this filter (e.g. one diagnosis subgroup) */
+  initialFilter?: CohortFilter;
+  /** keep the diagnosis filter fixed — the panel belongs to one subgroup */
+  lockDiagnosis?: boolean;
+  /** heading drawn above the panel */
+  title?: string;
+  /** colour swatch beside the title, matching a survival curve */
+  titleColor?: string;
+  /** reports the ids on screen, so a survival plot can mark them */
+  onRoster?: (ids: string[]) => void;
+  /** controlled time window (days from anchor), shared with a plot drawn above */
+  xDomain?: [number, number];
+  /** null = back to the owner's default window */
+  onXDomain?: (d: [number, number] | null) => void;
+  /** how far the shared window may pan/zoom out; 'fit' snaps to it */
+  xExtent?: [number, number];
+  /** stacked under a survival plot: no controls or captions, short rows, every patient in the profiles shown */
+  compact?: boolean;
+  /** initial sort metric */
+  initialRankBy?: MetricId;
+  /** initial number of rows besides the focal one (compact defaults to everyone) */
+  initialK?: number;
+  /** clicking a patient id opens that patient (e.g. in the single-patient view) */
+  onOpenPatient?: (id: string) => void;
 }
 
 const GUTTER = 232;
@@ -35,6 +60,9 @@ const ROW_H = 38;
 const FOCAL_H = 72;
 const AXIS_H = 48;
 const TOP = 26;
+const C_ROW_H = 22;
+const C_TOP = 4;
+const C_AXIS_H = 22;
 
 type WindowId = 'p3m' | 'p6m' | 'p1y' | 'p2y' | 'p5y' | 'fit';
 const WINDOWS: { id: WindowId; label: string; days: number | null }[] = [
@@ -85,14 +113,33 @@ function ticksFor(d0: number, d1: number): { day: number; label: string }[] {
   return out;
 }
 
-export function MultiPatient({ profiles, focalId, onFocus, anchor, onAnchor, onOpenSingle }: Props) {
-  const [filter, setFilter] = useState<CohortFilter>({ diagnosis: 'all', dataCohort: 'all' });
-  const [rankBy, setRankBy] = useState<MetricId>('gap_after_anchor');
+export function MultiPatient({
+  profiles,
+  focalId,
+  onFocus,
+  anchor,
+  onAnchor,
+  onOpenSingle,
+  initialFilter,
+  lockDiagnosis,
+  title,
+  titleColor,
+  onRoster,
+  xDomain,
+  onXDomain,
+  xExtent,
+  compact,
+  initialRankBy,
+  initialK,
+  onOpenPatient,
+}: Props) {
+  const [filter, setFilter] = useState<CohortFilter>(initialFilter ?? { diagnosis: 'all', dataCohort: 'all' });
+  const [rankBy, setRankBy] = useState<MetricId>(initialRankBy ?? 'gap_after_anchor');
   const [selectBy, setSelectBy] = useState<SelectBy>('spread');
-  const [k, setK] = useState(4);
+  const [k, setK] = useState(initialK ?? (compact ? Math.max(1, profiles.length - 1) : 4));
   const [pinned, setPinned] = useState<string[]>([]);
   const [removed, setRemoved] = useState<string[]>([]);
-  const [windowId, setWindowId] = useState<WindowId>('p1y');
+  const [windowId, setWindowId] = useState<WindowId>(xDomain ? 'fit' : 'p1y');
   const [compare, setCompare] = useState(90);
   const [addId, setAddId] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
@@ -102,7 +149,9 @@ export function MultiPatient({ profiles, focalId, onFocus, anchor, onAnchor, onO
   const holder = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const roughLayerRef = useRef<SVGGElement | null>(null);
-  const dragRef = useRef<{ x: number; range: [number, number] } | null>(null);
+  const clipId = useId().replace(/:/g, '');
+  const onFocusRef = useRef(onFocus);
+  onFocusRef.current = onFocus;
   const [width, setWidth] = useState(1100);
   useEffect(() => {
     const el = holder.current;
@@ -126,8 +175,23 @@ export function MultiPatient({ profiles, focalId, onFocus, anchor, onAnchor, onO
     [profiles, focalId, anchor, filter, rankBy, selectBy, k, pinned, removed],
   );
 
-  const rows = roster.rows;
+  // compact: one ordered stack, the focal row sorted in with the rest rather than pinned on top
+  const rows = useMemo(() => {
+    if (!compact) return roster.rows;
+    return [...roster.rows].sort((a, b) => {
+      const av = a.metrics[rankBy];
+      const bv = b.metrics[rankBy];
+      if (av == null) return bv == null ? a.profile.id.localeCompare(b.profile.id) : 1;
+      if (bv == null) return -1;
+      return av - bv || a.profile.id.localeCompare(b.profile.id);
+    });
+  }, [compact, roster.rows, rankBy]);
   useEffect(() => setSelectedId(focalId), [focalId]);
+  const rosterKey = rows.map((r) => r.profile.id).join(',');
+  useEffect(() => {
+    onRoster?.(rosterKey ? rosterKey.split(',') : []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rosterKey]);
 
   // scale
   const extent = useMemo(() => {
@@ -145,57 +209,35 @@ export function MultiPatient({ profiles, focalId, onFocus, anchor, onAnchor, onO
   const win = WINDOWS.find((w) => w.id === windowId) as (typeof WINDOWS)[number];
   const [d0, d1] = win.days == null ? extent : [-win.days, win.days];
   const plotW = Math.max(200, width - GUTTER - PAD_R);
-  const view = viewRange ?? [d0, d1];
+  const view: [number, number] = xDomain ?? viewRange ?? [d0, d1];
+  const ext: [number, number] = xExtent ?? extent;
+  const setView = (r: [number, number] | null) => (onXDomain ? onXDomain(r) : setViewRange(r));
   const xOf = (day: number) => GUTTER + ((day - view[0]) / (view[1] - view[0] || 1)) * plotW;
+  useTimeZoom({ svgRef, view, setView, extent: ext, plotX0: GUTTER, plotW });
+  // the rough layer is drawn at `drawn` and stretched onto `view` until a gesture rests
+  const drawn = useSettled(view);
+  const xOfD = (day: number) => GUTTER + ((day - drawn[0]) / (drawn[1] - drawn[0] || 1)) * plotW;
   const clampX = (x: number) => Math.min(Math.max(x, GUTTER), GUTTER + plotW);
-
-  const clampRange = (lo: number, hi: number): [number, number] => {
-    const full = extent[1] - extent[0] || 365;
-    const span = Math.min(Math.max(hi - lo, 30), full);
-    let a = lo;
-    let b = hi;
-    if (b > extent[1]) {
-      b = extent[1];
-      a = Math.max(extent[0], b - span);
-    }
-    if (a < extent[0]) {
-      a = extent[0];
-      b = Math.min(extent[1], a + span);
-    }
-    return [a, b];
+  const openOrFocus = (id: string) => {
+    setSelectedId(id);
+    if (onOpenPatient) onOpenPatient(id);
+    else onFocus(id);
   };
 
-  const handleWheel = (ev: React.WheelEvent<SVGSVGElement>) => {
-    ev.preventDefault();
-    const rect = svgRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const px = ev.clientX - rect.left;
-    const day = view[0] + ((px - GUTTER) / plotW) * (view[1] - view[0]);
-    const nextSpan = (view[1] - view[0]) * Math.exp(-ev.deltaY * 0.0014);
-    const lo = clampRange(day - ((day - view[0]) / (view[1] - view[0] || 1)) * nextSpan, day + ((view[1] - day) / (view[1] - view[0] || 1)) * nextSpan)[0];
-    const hi = clampRange(day - ((day - view[0]) / (view[1] - view[0] || 1)) * nextSpan, day + ((view[1] - day) / (view[1] - view[0] || 1)) * nextSpan)[1];
-    setViewRange([lo, hi]);
-  };
+  const top = compact ? C_TOP : TOP;
+  const heights = rows.map((r) => (compact ? C_ROW_H : r.provenance === 'focal' ? FOCAL_H : ROW_H));
+  const yOf = (i: number) => top + heights.slice(0, i).reduce((a, b) => a + b, 0);
+  // an empty compact panel keeps one line for its "nobody has this anchor" note
+  const stackH = heights.reduce((a, b) => a + b, 0) || (compact ? 18 : 0);
+  const svgH = top + stackH + (compact ? C_AXIS_H : AXIS_H);
 
-  const handlePanStart = (ev: React.PointerEvent<SVGSVGElement>) => {
-    if ((ev.target as Element).closest('[data-row-id]')) return;
-    dragRef.current = { x: ev.clientX, range: view };
-  };
-
-  const handlePanMove = (ev: React.PointerEvent<SVGSVGElement>) => {
-    if (!dragRef.current) return;
-    const pxDelta = ev.clientX - dragRef.current.x;
-    const span = dragRef.current.range[1] - dragRef.current.range[0];
-    const daysPerPx = span / plotW;
-    setViewRange(clampRange(dragRef.current.range[0] - pxDelta * daysPerPx, dragRef.current.range[1] - pxDelta * daysPerPx));
-  };
-
-  const handlePanEnd = () => { dragRef.current = null; };
-
-  const heights = rows.map((r) => (r.provenance === 'focal' ? FOCAL_H : ROW_H));
-  const yOf = (i: number) => TOP + heights.slice(0, i).reduce((a, b) => a + b, 0);
-  const stackH = heights.reduce((a, b) => a + b, 0);
-  const svgH = TOP + stackH + AXIS_H;
+  /** vertical layout inside one row: course band, then chemo and RT spans */
+  const geom = (focal: boolean) =>
+    compact
+      ? { bandDy: 3, bandH: 8, txDy: 13, rtDy: 17, spanH: 3.5, mark: 3.6 }
+      : focal
+        ? { bandDy: 10, bandH: 18, txDy: 36, rtDy: 48, spanH: 7, mark: 4.5 }
+        : { bandDy: 6, bandH: 14, txDy: 23, rtDy: 30, spanH: 5.5, mark: 4.5 };
 
   const addPatient = () => {
     const id = addId.trim();
@@ -232,7 +274,7 @@ export function MultiPatient({ profiles, focalId, onFocus, anchor, onAnchor, onO
       const y = yOf(selectedIdx);
       const h = heights[selectedIdx] ?? ROW_H;
       layer.appendChild(
-        pen.rectangle(GUTTER - 10, y - 3, plotW + 20, h + 6, base(`multi-row-select:${selectedRow.profile.id}`, {
+        pen.rectangle(GUTTER - 10, y - (compact ? 1 : 3), plotW + 20, h + (compact ? 2 : 6), base(`multi-row-select:${selectedRow.profile.id}`, {
           fill: 'rgba(29, 78, 216, 0.02)',
           stroke: MARKER,
           strokeWidth: 1.5,
@@ -247,20 +289,21 @@ export function MultiPatient({ profiles, focalId, onFocus, anchor, onAnchor, onO
       const p = r.profile;
       const a = r.anchorDay ?? r.profile.dxDay ?? 0;
       const rel = (day: number) => day - a;
-      const bandY = r.provenance === 'focal' ? y + 10 : y + 6;
-      const bandH = r.provenance === 'focal' ? 18 : 14;
+      const g = geom(r.provenance === 'focal');
+      const bandY = y + g.bandDy;
+      const bandH = g.bandH;
 
       const rowGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       rowGroup.setAttribute('data-row-id', p.id);
       rowGroup.style.cursor = 'pointer';
       rowGroup.onclick = () => {
         setSelectedId(p.id);
-        onFocus(p.id);
+        onFocusRef.current(p.id);
       };
 
       p.courses.forEach((c) => {
-        const x0 = clampX(xOf(rel(c.startDay)));
-        const x1 = clampX(xOf(rel(c.endDay)));
+        const x0 = clampX(xOfD(rel(c.startDay)));
+        const x1 = clampX(xOfD(rel(c.endDay)));
         const w = Math.max(1, x1 - x0);
         const st = COURSE_STYLE[c.kind];
         rowGroup.appendChild(
@@ -277,11 +320,11 @@ export function MultiPatient({ profiles, focalId, onFocus, anchor, onAnchor, onO
       });
 
       p.spans.forEach((s, si) => {
-        const x0 = clampX(xOf(rel(s.start)));
-        const x1 = clampX(xOf(rel(s.end)));
-        const yy = s.kind === 'radiation' ? (r.provenance === 'focal' ? y + 48 : y + 30) : (r.provenance === 'focal' ? y + 36 : y + 23);
+        const x0 = clampX(xOfD(rel(s.start)));
+        const x1 = clampX(xOfD(rel(s.end)));
+        const yy = y + (s.kind === 'radiation' ? g.rtDy : g.txDy);
         rowGroup.appendChild(
-          pen.rectangle(x0, yy, Math.max(1.5, x1 - x0), r.provenance === 'focal' ? 7 : 5.5, base(`rough-span:${p.id}:${si}`, {
+          pen.rectangle(x0, yy, Math.max(1.5, x1 - x0), g.spanH, base(`rough-span:${p.id}:${si}`, {
             fill: s.kind === 'radiation' ? RT : TX,
             fillStyle: s.kind === 'radiation' ? 'zigzag' : 'hachure',
             hachureAngle: s.kind === 'radiation' ? 60 : -41,
@@ -295,22 +338,22 @@ export function MultiPatient({ profiles, focalId, onFocus, anchor, onAnchor, onO
 
       p.points.forEach((pt, pi) => {
         if (pt.type === 'death' || pt.type === 'last_contact') return;
-        const x = xOf(rel(pt.day));
+        const x = xOfD(rel(pt.day));
         if (x < GUTTER || x > GUTTER + plotW) return;
         const col = POINT_COLOR[pt.type] ?? INK_SOFT;
         const cy = bandY + bandH / 2;
         if (pt.type === 'surgery') {
           rowGroup.appendChild(
-            triangle(pen, x, cy, 4.5, `rough-point:${p.id}:${pi}`, { fill: col, stroke: '#fbfaf6', strokeWidth: 0.8, fillStyle: 'solid' }),
+            triangle(pen, x, cy, g.mark, `rough-point:${p.id}:${pi}`, { fill: col, stroke: '#fbfaf6', strokeWidth: 0.8, fillStyle: 'solid' }),
           );
         } else {
           rowGroup.appendChild(
-            diamond(pen, x, cy, 4.5, `rough-point:${p.id}:${pi}`, { fill: col, stroke: '#fbfaf6', strokeWidth: 0.8, fillStyle: 'solid' }),
+            diamond(pen, x, cy, g.mark, `rough-point:${p.id}:${pi}`, { fill: col, stroke: '#fbfaf6', strokeWidth: 0.8, fillStyle: 'solid' }),
           );
         }
       });
 
-      const terminalX = xOf(rel(p.terminalDay));
+      const terminalX = xOfD(rel(p.terminalDay));
       if (terminalX >= GUTTER && terminalX <= GUTTER + plotW) {
         if (p.terminalKind === 'death') {
           rowGroup.appendChild(
@@ -328,16 +371,24 @@ export function MultiPatient({ profiles, focalId, onFocus, anchor, onAnchor, onO
 
       if (r.anchorDay != null) {
         rowGroup.appendChild(
-          pen.circle(xOf(0), bandY + bandH / 2, 3.6, base(`rough-anchor:${p.id}`, { fill: '#fbfaf6', stroke: PD, strokeWidth: 1.8 })),
+          pen.circle(xOfD(0), bandY + bandH / 2, compact ? 2.8 : 3.6, base(`rough-anchor:${p.id}`, { fill: '#fbfaf6', stroke: PD, strokeWidth: 1.8 })),
         );
       }
 
       layer.appendChild(rowGroup);
     });
-  }, [rows, selectedId, xOf, clampX, plotW, width, onFocus]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, selectedId, drawn[0], drawn[1], plotW, width, compact]);
 
   return (
-    <div className="mp" ref={holder}>
+    <div className={compact ? 'mp mp-compact' : 'mp'} ref={holder}>
+      {!compact && title && (
+        <h2 className="mp-title">
+          {titleColor && <span className="mp-swatch" style={{ background: titleColor }} />}
+          {title}
+        </h2>
+      )}
+      {!compact && (<>
       <div className="mp-controls">
         <label>
           anchor
@@ -370,6 +421,7 @@ export function MultiPatient({ profiles, focalId, onFocus, anchor, onAnchor, onO
           diagnosis
           <select
             value={filter.diagnosis}
+            disabled={lockDiagnosis}
             onChange={(e) => setFilter((f) => ({ ...f, diagnosis: e.target.value }))}
           >
             <option value="all">all</option>
@@ -408,10 +460,21 @@ export function MultiPatient({ profiles, focalId, onFocus, anchor, onAnchor, onO
           {WINDOWS.map((w) => (
             <button
               key={w.id}
-              className={w.id === windowId ? 'on' : ''}
+              className={
+                (
+                  xDomain
+                    ? w.days == null
+                      ? Math.abs(xDomain[0] - ext[0]) < 1 && Math.abs(xDomain[1] - ext[1]) < 1
+                      : xDomain[0] === -w.days && xDomain[1] === w.days
+                    : w.id === windowId
+                )
+                  ? 'on'
+                  : ''
+              }
               onClick={() => {
                 setWindowId(w.id);
-                setViewRange(null);
+                if (onXDomain) onXDomain(w.days == null ? ext : [-w.days, w.days]);
+                else setViewRange(null);
               }}
             >
               {w.label}
@@ -469,6 +532,7 @@ export function MultiPatient({ profiles, focalId, onFocus, anchor, onAnchor, onO
           drawn on the diagnosis axis and marked.
         </p>
       )}
+      </>)}
 
       <svg
         ref={svgRef}
@@ -476,13 +540,15 @@ export function MultiPatient({ profiles, focalId, onFocus, anchor, onAnchor, onO
         width={width}
         height={svgH}
         role="img"
-        onWheel={handleWheel}
-        onPointerDown={handlePanStart}
-        onPointerMove={handlePanMove}
-        onPointerUp={handlePanEnd}
-        onPointerLeave={handlePanEnd}
       >
-        <g ref={roughLayerRef} />
+        <defs>
+          <clipPath id={clipId}>
+            <rect x={GUTTER - 12} y={0} width={plotW + 24} height={svgH} />
+          </clipPath>
+        </defs>
+        <g clipPath={`url(#${clipId})`}>
+          <g ref={roughLayerRef} className="zoom-layer" transform={stretchTransform(drawn, view, GUTTER, plotW)} />
+        </g>
 
         {rows.map((r, i) => {
           const y = yOf(i);
@@ -490,6 +556,20 @@ export function MultiPatient({ profiles, focalId, onFocus, anchor, onAnchor, onO
           const focal = r.provenance === 'focal';
           const p = r.profile;
 
+          if (compact) {
+            const sel = p.id === selectedId;
+            return (
+              <g key={p.id}>
+                <text x={14} y={y + 11} fontSize={10.5} fontWeight={sel ? 700 : 500} fill={sel ? MARKER : INK} className="mp-id" onClick={() => openOrFocus(p.id)}>
+                  <title>{onOpenPatient ? `open ${p.id} in the single-patient view` : p.id}</title>
+                  {p.id}
+                </text>
+                <text x={GUTTER - 14} y={y + 11} fontSize={9.5} fill={INK_SOFT} textAnchor="end">
+                  {p.counts.surgeries}S · {p.counts.regimens}R · {p.counts.radiations}RT · {p.counts.relapses} rel
+                </text>
+              </g>
+            );
+          }
           return (
             <g key={p.id}>
               {(r.provenance === 'off-filter' || r.provenance === 'no-anchor') && (
@@ -515,8 +595,9 @@ export function MultiPatient({ profiles, focalId, onFocus, anchor, onAnchor, onO
                 fontWeight={focal ? 700 : 600}
                 fill={INK}
                 className="mp-id"
-                onClick={() => onFocus(p.id)}
+                onClick={() => openOrFocus(p.id)}
               >
+                {onOpenPatient && <title>{`open ${p.id} in the single-patient view`}</title>}
                 {p.id}
               </text>
               <text x={30} y={y + (focal ? 34 : 29)} fontSize={9.5} fill={INK_SOFT}>
@@ -551,17 +632,23 @@ export function MultiPatient({ profiles, focalId, onFocus, anchor, onAnchor, onO
           );
         })}
 
+        {compact && rows.length === 0 && (
+          <text x={Math.max(GUTTER, xOf(0)) + 8} y={top + 12} fontSize={10.5} fill={INK_SOFT}>
+            no patient here has a {anchorLabel(anchor)} on record
+          </text>
+        )}
+
         {/* the anchor line */}
-        <line x1={xOf(0)} x2={xOf(0)} y1={TOP - 8} y2={TOP + stackH + 6} stroke={PD} strokeWidth={1.8} />
+        <line x1={xOf(0)} x2={xOf(0)} y1={top - (compact ? 2 : 8)} y2={top + stackH + (compact ? 2 : 6)} stroke={PD} strokeWidth={compact ? 1.2 : 1.8} />
 
         {/* axis */}
-        <line x1={GUTTER} x2={GUTTER + plotW} y1={TOP + stackH + 14} y2={TOP + stackH + 14} stroke={INK_SOFT} />
-        {ticksFor(d0, d1).map((t) => (
+        <line x1={GUTTER} x2={GUTTER + plotW} y1={top + stackH + (compact ? 3 : 14)} y2={top + stackH + (compact ? 3 : 14)} stroke={INK_SOFT} />
+        {ticksFor(view[0], view[1]).filter((t) => xOf(t.day) >= GUTTER - 0.5 && xOf(t.day) <= GUTTER + plotW + 0.5).map((t) => (
           <g key={t.day}>
-            <line x1={xOf(t.day)} x2={xOf(t.day)} y1={TOP + stackH + 14} y2={TOP + stackH + 18} stroke={INK_SOFT} />
+            <line x1={xOf(t.day)} x2={xOf(t.day)} y1={top + stackH + (compact ? 3 : 14)} y2={top + stackH + (compact ? 6 : 18)} stroke={INK_SOFT} />
             <text
               x={xOf(t.day)}
-              y={TOP + stackH + 30}
+              y={top + stackH + (compact ? 16 : 30)}
               fontSize={10}
               fill={Math.abs(t.day) < 1 ? PD : INK_SOFT}
               textAnchor="middle"
@@ -571,11 +658,14 @@ export function MultiPatient({ profiles, focalId, onFocus, anchor, onAnchor, onO
             </text>
           </g>
         ))}
-        <text x={GUTTER} y={TOP + stackH + 44} fontSize={9.5} fill={INK_SOFT}>
-          time from {anchorLabel(anchor)} in days; each row is translated so its own {anchorLabel(anchor)} sits on the line
-        </text>
+        {!compact && (
+          <text x={GUTTER} y={TOP + stackH + 44} fontSize={9.5} fill={INK_SOFT}>
+            time from {anchorLabel(anchor)} in days; each row is translated so its own {anchorLabel(anchor)} sits on the line
+          </text>
+        )}
       </svg>
 
+      {!compact && (<>
       <div className="mp-legend-exact">
         <Legend />
         <button className="link" onClick={onOpenSingle}>
@@ -588,6 +678,7 @@ export function MultiPatient({ profiles, focalId, onFocus, anchor, onAnchor, onO
         rows stop where the record stops;
         arrow means child was alive at last contact
       </p>
+      </>)}
     </div>
   );
 }

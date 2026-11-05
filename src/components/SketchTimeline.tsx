@@ -149,7 +149,7 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
   const plotLayer = useRef<SVGGElement>(null);
   const [width, setWidth] = useState(1080);
   const [mode, setMode] = useState<Mode>('single');
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ category: true, site: true });
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ category: true });
   const [win, setWin] = useState<[number, number] | null>(null);
 
   useEffect(() => {
