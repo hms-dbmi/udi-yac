@@ -19,6 +19,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [patientId, setPatientId] = useState<string>('');
   const [selection, setSelection] = useState<Selection>(null);
+  const [selectionFor, setSelectionFor] = useState<string>('');
   const [view, setView] = useState<ViewMode>('single');
   const [anchor, setAnchor] = useState<AnchorId>('first_progression');
 
@@ -44,16 +45,19 @@ export default function App() {
       .sort((a, b) => b.breadth - a.breadth || b.n - a.n || a.id.localeCompare(b.id));
   }, [bundle]);
 
+  // the picked patient, or the top of the roster until one is picked (or when the pick drops off it)
+  const activeId = roster.some((r) => r.id === patientId) ? patientId : (roster[0]?.id ?? '');
+
   const cohort = useMemo(() => (bundle ? computeCohort(bundle) : null), [bundle]);
 
   const profiles = useMemo(() => (bundle ? buildProfiles(bundle) : []), [bundle]);
 
   const story = useMemo(() => {
     if (!bundle) return null;
-    const patient = bundle.patients.get(patientId) ?? bundle.patients.get(roster[0]?.id ?? '');
+    const patient = bundle.patients.get(activeId);
     if (!patient) return null;
     return buildStoryline(patient, bundle.eventsByPatient.get(patient.id) ?? []);
-  }, [bundle, patientId, roster]);
+  }, [bundle, activeId]);
 
   const track = useMemo(() => (story ? deriveTrack(story) : null), [story]);
   const bands = useMemo(
@@ -61,12 +65,11 @@ export default function App() {
     [story, track],
   );
 
-  useEffect(() => {
-    if (!roster.length) return;
-    if (!patientId || !roster.some((r) => r.id === patientId)) setPatientId(roster[0].id);
-  }, [roster, patientId]);
-
-  useEffect(() => setSelection(null), [patientId]);
+  // a new patient starts with nothing selected
+  if (selectionFor !== activeId) {
+    setSelectionFor(activeId);
+    setSelection(null);
+  }
 
   if (error)
     return (
@@ -152,7 +155,7 @@ export default function App() {
         </div>
         <label className="picker">
           another patient
-          <select value={patientId} onChange={(e) => setPatientId(e.target.value)}>
+          <select value={activeId} onChange={(e) => setPatientId(e.target.value)}>
             {roster.slice(0, 400).map((r) => (
               <option key={r.id} value={r.id}>
                 {r.id} — {r.n} events

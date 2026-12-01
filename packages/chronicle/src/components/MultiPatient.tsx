@@ -160,7 +160,9 @@ export function MultiPatient({
   const roughLayerRef = useRef<SVGGElement | null>(null);
   const clipId = useId().replace(/:/g, '');
   const onFocusRef = useRef(onFocus);
-  onFocusRef.current = onFocus;
+  useLayoutEffect(() => {
+    onFocusRef.current = onFocus;
+  });
   const [width, setWidth] = useState(1100);
   useEffect(() => {
     const el = holder.current;
@@ -195,7 +197,12 @@ export function MultiPatient({
       return av - bv || a.profile.id.localeCompare(b.profile.id);
     });
   }, [compact, roster.rows, rankBy]);
-  useEffect(() => setSelectedId(focalId), [focalId]);
+  // a new focal patient becomes the selected row
+  const [selectedFor, setSelectedFor] = useState(focalId);
+  if (selectedFor !== focalId) {
+    setSelectedFor(focalId);
+    setSelectedId(focalId);
+  }
   const rosterKey = rows.map((r) => r.profile.id).join(',');
   useEffect(() => {
     onRoster?.(rosterKey ? rosterKey.split(',') : []);
