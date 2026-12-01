@@ -48,9 +48,16 @@ export interface KmCurve {
  */
 export type Endpoint = 'os' | 'efs';
 
-export const ENDPOINT_LABEL: Record<Endpoint, string> = { os: 'overall survival', efs: 'event-free survival' };
+export const ENDPOINT_LABEL: Record<Endpoint, string> = {
+  os: 'overall survival',
+  efs: 'event-free survival',
+};
 
-export function subjectsFor(profiles: PatientProfile[], anchor: AnchorId, endpoint: Endpoint = 'os'): KmSubject[] {
+export function subjectsFor(
+  profiles: PatientProfile[],
+  anchor: AnchorId,
+  endpoint: Endpoint = 'os',
+): KmSubject[] {
   const out: KmSubject[] = [];
   for (const p of profiles) {
     const a = p.anchorDays[anchor];
@@ -67,7 +74,11 @@ export function subjectsFor(profiles: PatientProfile[], anchor: AnchorId, endpoi
       id: p.id,
       t,
       event,
-      censorSource: event ? undefined : p.terminalKind === 'last_contact' ? 'last_contact' : 'last_event',
+      censorSource: event
+        ? undefined
+        : p.terminalKind === 'last_contact'
+          ? 'last_contact'
+          : 'last_event',
     });
   }
   return out;
@@ -85,7 +96,12 @@ export function kaplanMeier(subjects: KmSubject[]): KmCurve {
     if (r.event) s *= 1 - 1 / atRisk;
     return { id: r.id, t: r.t, event: r.event, atRisk, sBefore, s };
   });
-  return { n, events: rows.filter((r) => r.event).length, steps, maxT: rows.length ? rows[rows.length - 1].t : 0 };
+  return {
+    n,
+    events: rows.filter((r) => r.event).length,
+    steps,
+    maxT: rows.length ? rows[rows.length - 1].t : 0,
+  };
 }
 
 /** S(t), right-continuous */

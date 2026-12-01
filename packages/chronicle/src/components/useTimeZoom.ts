@@ -77,7 +77,10 @@ export function useTimeZoom({ svgRef, view, setView, extent, plotX0, plotW, minS
         ev.preventDefault();
         const day = dayAt(ev.clientX);
         // a wheel notch (|Δ| ≈ 100) is one ~20% step; a pinch streams small deltas and scales with them
-        const k = Math.abs(dy) >= 50 ? Math.exp(Math.sign(dy) * 0.18) : Math.exp(Math.max(-0.18, Math.min(0.18, dy * 0.006)));
+        const k =
+          Math.abs(dy) >= 50
+            ? Math.exp(Math.sign(dy) * 0.18)
+            : Math.exp(Math.max(-0.18, Math.min(0.18, dy * 0.006)));
         push(clamp(day - (day - v0) * k, day + (v1 - day) * k));
       } else if (Math.abs(dx) > Math.abs(dy) || ev.shiftKey) {
         ev.preventDefault();
@@ -157,7 +160,12 @@ export function useSettled(view: Range, ms = 140): Range {
  * SVG transform that carries a layer drawn at `drawn` onto the live `view`:
  * x_live = x0·(1 − k) + x_drawn·k + (drawn0 − view0)·w / span, with k = drawnSpan / viewSpan.
  */
-export function stretchTransform(drawn: Range, view: Range, x0: number, w: number): string | undefined {
+export function stretchTransform(
+  drawn: Range,
+  view: Range,
+  x0: number,
+  w: number,
+): string | undefined {
   if (drawn[0] === view[0] && drawn[1] === view[1]) return undefined;
   const vs = view[1] - view[0] || 1;
   const k = (drawn[1] - drawn[0]) / vs;

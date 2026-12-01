@@ -7,7 +7,7 @@ Chronicle is the storyline component of [YAC](https://github.com/hms-dbmi/udi-ya
 - **single patient** — every event the child has (disease, surgery, medical
   therapy, radiation, vital status) normalized on one timeline, with derived
   clinical state course bands.
-- **multi patient** — same composition applied across a cohort of children, 
+- **multi patient** — same composition applied across a cohort of children,
   aligned on a selected clinical anchor (birth, diagnosis, first surgery, first progression).
 
 This is a prototype sketch for ARPA-H PCX.
