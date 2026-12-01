@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { buildStoryline, formatDays, type PcxBundle } from './core';
-import { fetchTables } from './data/fetchTables';
 import { SketchTimeline } from './components/SketchTimeline';
 import { Inspector } from './components/Inspector';
 import { Legend } from './components/Legend';
@@ -10,27 +9,69 @@ import { buildCourseBands } from './story/courses';
 import { MultiPatient } from './components/MultiPatient';
 import { KaplanMeier } from './components/KaplanMeier';
 import { buildProfiles, type AnchorId } from './story/multi';
+import { cohortArms, type ChronicleCohort } from './story/arms';
+import type { Endpoint } from './story/km';
 import type { Selection } from './selection';
 
-type ViewMode = 'single' | 'multi' | 'km';
+export type ChronicleView = 'single' | 'multi' | 'km';
 
-export default function App() {
-  const [bundle, setBundle] = useState<PcxBundle | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [patientId, setPatientId] = useState<string>('');
+export interface ChronicleProps {
+  /** The parsed PCX tables (`parseTables` / `parseRows`). */
+  bundle: PcxBundle;
+  /**
+   * Who to show. The patients are the union of the cohorts' keys; two or more
+   * cohorts (other than one keyed `all`) are also compared as survival curves.
+   * Omit to show everyone.
+   */
+  cohorts?: readonly ChronicleCohort[];
+  /** What the cohorts are split by, for the survival view's caption. */
+  cohortsLabel?: string;
+  initialView?: ChronicleView;
+  initialAnchor?: AnchorId;
+  initialEndpoint?: Endpoint;
+  initialPatientId?: string;
+  /** The title and the "what the drawing assumes" footer. Default true. */
+  chrome?: boolean;
+}
+
+/** Keep only the patients in `keys`. */
+function restrict(bundle: PcxBundle, keys: Set<string>): PcxBundle {
+  return {
+    ...bundle,
+    patients: new Map([...bundle.patients].filter(([id]) => keys.has(id))),
+    eventsByPatient: new Map([...bundle.eventsByPatient].filter(([id]) => keys.has(id))),
+  };
+}
+
+/**
+ * Chronicle: one patient's course of disease on a real time axis, a cohort of
+ * patients aligned on a clinical anchor, and their survival curves.
+ */
+export function Chronicle({
+  bundle: allPatients,
+  cohorts,
+  cohortsLabel = 'cohorts',
+  initialView = 'single',
+  initialAnchor = 'first_progression',
+  initialEndpoint,
+  initialPatientId = '',
+  chrome = true,
+}: ChronicleProps) {
+  const [patientId, setPatientId] = useState<string>(initialPatientId);
   const [selection, setSelection] = useState<Selection>(null);
   const [selectionFor, setSelectionFor] = useState<string>('');
-  const [view, setView] = useState<ViewMode>('single');
-  const [anchor, setAnchor] = useState<AnchorId>('first_progression');
+  const [view, setView] = useState<ChronicleView>(initialView);
+  const [anchor, setAnchor] = useState<AnchorId>(initialAnchor);
 
-  useEffect(() => {
-    fetchTables()
-      .then(setBundle)
-      .catch((e) => setError(String(e)));
-  }, []);
+  const bundle = useMemo(
+    () => (cohorts ? restrict(allPatients, new Set(cohorts.flatMap((c) => c.keys))) : allPatients),
+    [allPatients, cohorts],
+  );
+  // A cohort keyed `all` (a host's unsplit cohort) says who is shown; the
+  // others are also compared as survival curves.
+  const arms = useMemo(() => cohortArms((cohorts ?? []).filter((c) => c.key !== 'all')), [cohorts]);
 
   const roster = useMemo(() => {
-    if (!bundle) return [];
     return [...bundle.patients.values()]
       .map((p) => {
         const events = bundle.eventsByPatient.get(p.id) ?? [];
@@ -48,12 +89,11 @@ export default function App() {
   // the picked patient, or the top of the roster until one is picked (or when the pick drops off it)
   const activeId = roster.some((r) => r.id === patientId) ? patientId : (roster[0]?.id ?? '');
 
-  const cohort = useMemo(() => (bundle ? computeCohort(bundle) : null), [bundle]);
+  const cohort = useMemo(() => computeCohort(bundle), [bundle]);
 
-  const profiles = useMemo(() => (bundle ? buildProfiles(bundle) : []), [bundle]);
+  const profiles = useMemo(() => buildProfiles(bundle), [bundle]);
 
   const story = useMemo(() => {
-    if (!bundle) return null;
     const patient = bundle.patients.get(activeId);
     if (!patient) return null;
     return buildStoryline(patient, bundle.eventsByPatient.get(patient.id) ?? []);
@@ -71,16 +111,10 @@ export default function App() {
     setSelection(null);
   }
 
-  if (error)
+  if (!story || !track)
     return (
       <div className="udi-chronicle page">
-        <p className="err">{error}</p>
-      </div>
-    );
-  if (!bundle || !story || !track || !cohort)
-    return (
-      <div className="udi-chronicle page">
-        <p className="loading">reading the PCX tables…</p>
+        <p className="loading">no patients to show</p>
       </div>
     );
 
@@ -111,8 +145,12 @@ export default function App() {
   return (
     <div className="udi-chronicle page">
       <header>
-        <h1>Chronicle</h1>
-        <span className="tag">sketch</span>
+        {chrome && (
+          <>
+            <h1>Chronicle</h1>
+            <span className="tag">sketch</span>
+          </>
+        )}
         <nav className="viewswitch" role="tablist" aria-label="view">
           <button
             role="tab"
@@ -168,6 +206,9 @@ export default function App() {
       {view === 'km' ? (
         <KaplanMeier
           profiles={profiles}
+          arms={arms}
+          armsLabel={cohortsLabel}
+          initialEndpoint={initialEndpoint}
           focalId={p.id}
           onFocus={setPatientId}
           onAnchor={setAnchor}
@@ -211,7 +252,7 @@ export default function App() {
         </>
       )}
 
-      {view === 'single' && (
+      {chrome && view === 'single' && (
         <footer>
           <div className="col">
             <div className="eyebrow">what the drawing assumes</div>
@@ -262,10 +303,7 @@ export default function App() {
               <li>
                 event spec, adapters, and course composition come from <code>src/core</code>
               </li>
-              <li>
-                read from the tables in <code>data/</code>, which is gitignored and never bundled
-                into a build
-              </li>
+
               {bundle.health.unresolved.length > 0 && (
                 <li>unresolved columns: {bundle.health.unresolved.join(', ')}</li>
               )}
