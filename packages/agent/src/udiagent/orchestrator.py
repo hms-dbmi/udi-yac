@@ -6,7 +6,7 @@ import json
 import logging
 import time
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import TYPE_CHECKING, Callable, Sequence
 
 import openai
 
@@ -47,7 +47,17 @@ from udiagent.tools import (
     ORCHESTRATOR_TOOLS,
     function_call_render_visualization,
 )
+from udiagent.plugins import (
+    MAX_PLUGIN_ATTEMPTS,
+    PLUGIN_RETRY_CLOSING,
+    model_tool,
+    plugin_failure_args,
+    validate_arguments,
+)
 from udiagent.vis_generate import _latest_user_text, _parse_request_schema, _retry_turns
+
+if TYPE_CHECKING:
+    from udiagent.models import PluginTool
 
 logger = logging.getLogger(__name__)
 
@@ -262,6 +272,7 @@ class Orchestrator:
         session_id: str | None = None,
         filters: list[dict] | None = None,
         issue_reporting: bool = False,
+        plugin_tools: Sequence["PluginTool"] = (),
     ) -> OrchestratorResult:
         """Run the orchestrator on a user request.
 
@@ -284,6 +295,10 @@ class Orchestrator:
             issue_reporting: Offer the ``OfferIssueReport`` tool, which lets the
                 client open its report form. Pass it only when the client can
                 send reports and something records them.
+            plugin_tools: Views the host's plugins add (validated
+                ``udiagent.models.PluginTool``). Offered after the built-in
+                tools; a call to one is checked against its schema and returned
+                unexecuted with ``meta.plugin`` set, for the client to render.
 
         Returns:
             An ``OrchestratorResult`` with tool_calls, orchestrator_choice, and usage.
@@ -298,6 +313,7 @@ class Orchestrator:
                 budget_check=budget_check,
                 filters=filters,
                 issue_reporting=issue_reporting,
+                plugin_tools=plugin_tools,
             )
 
     def run_visualization(
@@ -353,6 +369,7 @@ class Orchestrator:
         budget_check: Callable[["Usage"], str | None] | None = None,
         filters: list[dict] | None = None,
         issue_reporting: bool = False,
+        plugin_tools: Sequence["PluginTool"] = (),
     ) -> OrchestratorResult:
         usage = Usage()
 
@@ -377,6 +394,7 @@ class Orchestrator:
                 budget_check=budget_check,
                 filters=normalize_filters(filters),
                 issue_reporting=issue_reporting,
+                plugin_tools=plugin_tools,
             )
         except BudgetExceededError as err:
             if budget_check is None:
@@ -474,10 +492,11 @@ class Orchestrator:
         usage,
         openai_api_key=None,
         model=None,
+        tools=None,
     ):
         available_capabilities = [
             f"{t['function']['name']}: {t['function']['description']}"
-            for t in self.tools
+            for t in (self.tools if tools is None else tools)
             if t["function"]["name"] != "Rebuff"
         ]
 
@@ -533,10 +552,11 @@ class Orchestrator:
         openai_api_key=None,
         model=None,
         current_filters=(),
+        tools=None,
     ):
         available_tools = "\n".join(
             f"- {t['function']['name']}: {t['function']['description']}"
-            for t in self.tools
+            for t in (self.tools if tools is None else tools)
             if t["function"]["name"] not in ("Rebuff", "FreeTextExplain")
         )
 
@@ -743,6 +763,62 @@ class Orchestrator:
         )
         return {"name": "FreeTextExplain", "arguments": filter_failure_args(errors)}
 
+    def _handle_plugin_call(
+        self,
+        tool_args,
+        messages,
+        data_schema,
+        data_domains,
+        usage,
+        openai_api_key=None,
+        model=None,
+        *,
+        tool: "PluginTool",
+        orchestrate_msgs: list[dict],
+    ):
+        """Check a plugin call's arguments and return it unexecuted.
+
+        The routing call's own arguments are attempt one. Ones that don't fit
+        the declared schema go back to the model with every rejection so far,
+        offering only this tool, as the filter step does; arguments that never
+        fit become a FreeTextExplain naming the problems. Only names and error
+        counts are logged: the arguments can hold patient values.
+        """
+        args = tool_args
+        rejected = []
+        for attempt in range(MAX_PLUGIN_ATTEMPTS):
+            if attempt:
+                resp = _call_with_budget_guard(
+                    self.agent.create_completion,
+                    usage,
+                    self.agent._get_gpt_client(openai_api_key),
+                    model=model or self.agent.gpt_model_name,
+                    messages=orchestrate_msgs
+                    + _retry_turns(rejected, closing=PLUGIN_RETRY_CLOSING),
+                    tools=[model_tool(tool)],
+                    tool_choice="required",
+                    max_completion_tokens=1024,
+                )
+                usage.add("plugin", getattr(resp, "usage", None))
+                calls = resp.choices[0].message.tool_calls or []
+                args = _tool_args(calls[0]) if calls else None
+            errors = (
+                ["No arguments came back."]
+                if args is None
+                else validate_arguments(tool, args)
+            )
+            if not errors:
+                return {"name": tool.name, "arguments": args, "meta": {"plugin": True}}
+            logger.warning(
+                "plugin %s attempt=%d rejected (%d error(s))",
+                tool.name,
+                attempt,
+                len(errors),
+            )
+            rejected.append((tool.name, args or {}, errors))
+
+        return {"name": "FreeTextExplain", "arguments": plugin_failure_args(tool, errors)}
+
     def _handle_offer_issue_report(
         self,
         tool_args,
@@ -762,6 +838,21 @@ class Orchestrator:
             },
         }
 
+    def _plugin_views_prompt(self, plugin_tools: Sequence["PluginTool"]) -> str:
+        """The orchestrate prompt's section on plugin views; empty without any.
+
+        Appended straight after the domains, so a request without plugins gets
+        the prompt byte for byte as before, and one with them keeps the large
+        schema-and-domains prefix cached.
+        """
+        skill = self.skills.get("plugin_views")
+        if not plugin_tools or skill is None:
+            return ""
+        names = ", ".join(f"`{t.name}`" for t in plugin_tools)
+        return "\n\n" + render_template(
+            skill.instructions, {"plugin_tool_names": names}
+        ).strip()
+
     # ------------------------------------------------------------------
     # Core orchestration logic
     # ------------------------------------------------------------------
@@ -778,8 +869,15 @@ class Orchestrator:
         *,
         filters: list[dict],
         issue_reporting: bool = False,
+        plugin_tools: Sequence["PluginTool"] = (),
     ):
-        tools = [*self.tools, OFFER_ISSUE_REPORT_TOOL] if issue_reporting else self.tools
+        # Plugin views go last, so the built-in tools stay a cached prefix.
+        plugin_defs = [model_tool(t) for t in plugin_tools]
+        tools = [
+            *self.tools,
+            *([OFFER_ISSUE_REPORT_TOOL] if issue_reporting else []),
+            *plugin_defs,
+        ]
         # The handlers below each read the history afresh, so a chart revealed
         # with GetVisualizationSpec is marked on this copy — never on the
         # caller's messages — and every later read then shows its full spec.
@@ -799,6 +897,7 @@ class Orchestrator:
                 "data_schema": simplify_data_schema(data_schema),
                 "data_domains": simplify_data_domains(data_domains),
                 "current_filters": describe_filters(filters),
+                "plugin_views": self._plugin_views_prompt(plugin_tools),
             },
         )
         msgs.insert(0, {"role": "system", "content": rendered})
@@ -888,11 +987,15 @@ class Orchestrator:
         if not choice.message.tool_calls:
             return [], "render-visualization"
 
+        # What the Rebuff and FreeTextExplain prompts list as capabilities.
+        capabilities = [*self.tools, *plugin_defs]
         tool_dispatch = {
-            "Rebuff": self._handle_rebuff,
+            "Rebuff": functools.partial(self._handle_rebuff, tools=capabilities),
             "ClarifyVariable": self._handle_clarify_variable,
             "FreeTextExplain": functools.partial(
-                self._handle_free_text_explain, current_filters=filters
+                self._handle_free_text_explain,
+                current_filters=filters,
+                tools=capabilities,
             ),
             "CreateVisualization": self._handle_create_visualization,
             "FilterData": functools.partial(
@@ -900,6 +1003,17 @@ class Orchestrator:
             ),
             "OfferIssueReport": self._handle_offer_issue_report,
         }
+        plugin_names = set()
+        for t in plugin_tools:
+            plugin_names.add(t.name)
+            # setdefault: a built-in handler always wins (the request boundary
+            # already refuses built-in names).
+            tool_dispatch.setdefault(
+                t.name,
+                functools.partial(
+                    self._handle_plugin_call, tool=t, orchestrate_msgs=msgs
+                ),
+            )
 
         tool_calls = []
         unreadable = 0
@@ -939,7 +1053,7 @@ class Orchestrator:
             # The filter step answers with one call per operation.
             tool_calls.extend(result if isinstance(result, list) else [result])
 
-            if tool_name == "CreateVisualization":
+            if tool_name == "CreateVisualization" or tool_name in plugin_names:
                 has_vis = True
             elif tool_name == "FilterData":
                 has_filter = True

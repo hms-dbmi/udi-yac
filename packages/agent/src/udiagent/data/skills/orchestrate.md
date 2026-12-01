@@ -76,4 +76,4 @@ for. When the user asks how a chart was built, what it computes, filters or
 encodes, call `GetVisualizationSpec` with its `chart_id` to read the full spec
 before answering.
 
-{{data_domains}}
+{{data_domains}}{{plugin_views}}

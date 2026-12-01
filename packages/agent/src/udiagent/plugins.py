@@ -22,12 +22,17 @@ three risks a plain string never had:
 """
 
 import re
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
+from referencing import Registry
+from referencing.exceptions import Unresolvable
 
 from udiagent.tools import INTERNAL_ORCHESTRATOR_TOOLS, ORCHESTRATOR_TOOLS
+
+if TYPE_CHECKING:
+    from udiagent.models import PluginTool
 
 #: Tool names a plugin may not take, compared casefolded. The orchestrator's
 #: own tools, the names it returns to the client, and the internal filter step.
@@ -113,3 +118,62 @@ def check_parameters_schema(parameters: Any) -> dict:
         )
     _walk(parameters, 0)
     return parameters
+
+
+# ---------------------------------------------------------------------------
+# Offering and checking a call
+# ---------------------------------------------------------------------------
+
+#: Attempts at valid arguments for one plugin call, the first being the
+#: routing call's own. Same budget as the filter step.
+MAX_PLUGIN_ATTEMPTS = 3
+
+PLUGIN_RETRY_CLOSING = (
+    "Call the tool again with those problems fixed. Keep every argument that "
+    "was not named above exactly as it was."
+)
+
+#: Errors reported per attempt; more only lengthen the retry prompt.
+_MAX_ARGUMENT_ERRORS = 5
+
+
+def model_tool(tool: "PluginTool") -> dict:
+    """The OpenAI function definition offered to the model.
+
+    Built field by field rather than passed through, so no other key the
+    client sends (``strict``, say) reaches the model call.
+    """
+    return {
+        "type": "function",
+        "function": {
+            "name": tool.name,
+            "description": tool.description,
+            "parameters": tool.parameters,
+        },
+    }
+
+
+def validate_arguments(tool: "PluginTool", args: dict) -> list[str]:
+    """Why ``args`` does not fit the tool's schema; empty when it does.
+
+    The validator gets an empty registry: a remote reference the boundary
+    somehow missed fails to resolve instead of being fetched.
+    """
+    validator = Draft202012Validator(tool.parameters, registry=Registry())
+    try:
+        found = sorted(validator.iter_errors(args), key=lambda e: list(map(str, e.path)))
+    except Unresolvable as exc:
+        return [f"the view's schema has a reference that does not resolve: {exc}"[:300]]
+    errors = []
+    for error in found[:_MAX_ARGUMENT_ERRORS]:
+        where = ".".join(map(str, error.path)) or "arguments"
+        errors.append(f"{where}: {error.message}"[:300])
+    return errors
+
+
+def plugin_failure_args(tool: "PluginTool", errors: list[str]) -> dict:
+    """FreeTextExplain arguments for a plugin call that never validated."""
+    lines = [f"I could not open the {tool.name} view: its settings did not fit."]
+    lines += [f"• {e}" for e in errors]
+    lines.append("Try asking again, naming what you want the view to show.")
+    return {"response_type": "general", "text": lines, "has_structured_elements": False}
