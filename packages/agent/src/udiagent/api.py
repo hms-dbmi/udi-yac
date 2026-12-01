@@ -246,6 +246,12 @@ def completions(
     if request.model and not openai_api_key:
         logger.info("ignoring requested model %r: no caller-supplied key", request.model)
 
+    if request.pluginTools or request.tabs:
+        logger.info(
+            "plugin_tools=%s tabs=%s",
+            [t.name for t in request.pluginTools],
+            request.tabs,
+        )
     try:
         result = orchestrator.run(
             messages=request.messages,
