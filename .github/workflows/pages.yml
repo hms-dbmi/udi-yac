@@ -11,6 +11,7 @@ on:
     paths:
       - "packages/chat/**"
       - "packages/grammar/**"
+      - "packages/chronicle/**"
       - "apps/site/**"
       - "sample-data/**"
       # The docs copy these in (apps/site/scripts/sync-docs.mjs)

@@ -11,6 +11,7 @@ on:
       - "apps/site/**"
       - "packages/chat/**"
       - "packages/grammar/**"
+      - "packages/chronicle/**"
       - "sample-data/**"
       - "packages/agent/README.md"
       - "packages/agent/docs/**"
