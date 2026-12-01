@@ -88,4 +88,4 @@ failed in their browser: call `CreateVisualization` to make it again, with a
 description of the same chart that includes the error so the new one avoids it.
 Do not filter or explain instead.
 
-{{data_domains}}{{plugin_views}}
+{{data_domains}}{{plugin_views}}{{tabs}}

@@ -102,6 +102,12 @@ class YACCompletionRequest(BaseModel):
         description="The client can send issue reports, so the agent may offer "
         "one. Honored only when the server records them (LangFuse configured).",
     )
+    tabs: bool = Field(
+        default=False,
+        description="The client has dashboard tabs, so the agent may open one "
+        "(`OpenTab`, always first in the reply): the client forks the current tab "
+        "and puts the rest of the reply there.",
+    )
     pluginTools: list[PluginTool] = Field(
         default=[],
         max_length=MAX_PLUGIN_TOOLS,

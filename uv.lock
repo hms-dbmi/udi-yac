@@ -2180,7 +2180,7 @@ dev = [{ name = "pytest", specifier = ">=8.3.5" }]
 
 [[package]]
 name = "udiagent"
-version = "0.13.0a0"
+version = "0.13.0a1"
 source = { editable = "packages/agent" }
 dependencies = [
     { name = "jsonschema" },
