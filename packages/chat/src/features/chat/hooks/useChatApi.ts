@@ -7,9 +7,17 @@ import {
   useDataPackageStore,
   useGlobalStore,
   useMemoryBankStore,
+  usePlugins,
+  useTabId,
+  useTabsStore,
   useTracker,
 } from '@/app/UDIChatContext';
-import { agentDashboardState, agentFilterState, selectFilters } from '@/features/dashboard';
+import {
+  agentDashboardState,
+  agentFilterState,
+  openReplyTab,
+  selectFilters,
+} from '@/features/dashboard';
 import type { UpdateDashboardArgs } from '@/features/tool-calls';
 import { generateEventId } from '@/lib/utils';
 import type { Message } from '@/types/messages';
@@ -47,6 +55,9 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
   const dashboardStore = useDashboardStore();
   const memoryBankStore = useMemoryBankStore();
   const globalStore = useGlobalStore();
+  const tabsStore = useTabsStore();
+  const tabId = useTabId();
+  const plugins = usePlugins();
   const trackEvent = useTracker();
   // The most recently minted turnId — reused by `retryLastUserMessage` so
   // a retry's `response_received` pairs back to the originating
@@ -104,8 +115,14 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
         );
         if (isStale()) return;
 
-        conversationStore.getState().addUsage(usage);
-        conversationStore.getState().addMessage({
+        // A reply that opens a tab lands in a fork of this one; this tab keeps
+        // a chip that leads there.
+        const opened = openReplyTab(tabsStore, tabId, toolCalls, plugins);
+        const target = opened
+          ? (tabsStore.getState().getTab(opened.tabId)?.conversation ?? conversationStore)
+          : conversationStore;
+        target.getState().addUsage(usage);
+        target.getState().addMessage({
           role: 'assistant',
           content: '',
           // `meta` carries the template provenance a RenderVisualization was
@@ -115,6 +132,21 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
             function: { name: tc.name, arguments: tc.arguments, meta: tc.meta },
           })),
         });
+        if (opened) {
+          conversationStore.getState().addMessage({
+            role: 'assistant',
+            content: '',
+            tool_calls: [
+              {
+                function: {
+                  name: 'OpenTab',
+                  arguments: { title: opened.title },
+                  meta: { tabId: opened.tabId },
+                },
+              },
+            ],
+          });
+        }
 
         const durationMs = Math.round(performance.now() - startedAt);
         const toolCallNames = toolCalls.map((tc) => tc.name);
@@ -149,15 +181,22 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
                 .openIssueReport(typeof summary === 'string' ? summary : '', 'chat');
             }
           } else if (tc.name === 'UpdateDashboard') {
+            // On the tab the reply landed in: a new one, if it opened a tab.
+            const replyTab = opened ? tabsStore.getState().getTab(opened.tabId) : undefined;
+            const bank = replyTab?.memoryBank ?? memoryBankStore;
+            const dashboard = (replyTab?.dashboard ?? dashboardStore).getState();
             const { close, restore } = tc.arguments as Partial<UpdateDashboardArgs>;
-            const dashboard = dashboardStore.getState();
-            for (const { key } of close ?? []) dashboard.closeVisualization(key, memoryBankStore);
+            for (const { key } of close ?? []) dashboard.closeVisualization(key, bank);
             for (const { key } of restore ?? []) {
-              dashboard.restoreFromMemoryBank(key, memoryBankStore, dataPackageStore);
+              dashboard.restoreFromMemoryBank(key, bank, dataPackageStore);
             }
           } else if (tc.name === 'ResetConversation') {
             // Only the confirmation: nothing resets unless the user accepts.
-            globalStore.getState().setResetConfirmOpen(true);
+            // The dialog resets the tab on screen, so only while that is still
+            // the tab that asked; the chat card stays as the way back.
+            if (!opened && tabsStore.getState().activeTabId === tabId) {
+              globalStore.getState().setResetConfirmOpen(true);
+            }
           }
         }
 
@@ -188,6 +227,9 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
       dashboardStore,
       memoryBankStore,
       globalStore,
+      tabsStore,
+      tabId,
+      plugins,
       onQuotaRebuff,
       onNormalResponse,
       trackEvent,

@@ -12,6 +12,8 @@ export interface QueryConfig {
   issueReporting?: boolean;
   /** The host's plugin tools, offered to the agent (see `UDIChatConfig.plugins`). */
   pluginTools?: readonly UDIPluginTool[];
+  /** The chat has dashboard tabs, so the agent may open one (`OpenTab`). */
+  tabs?: boolean;
 }
 
 function toYaml(obj: unknown, indent = 0): string {
@@ -45,6 +47,7 @@ function constructQueryBody(
   dashboard: AgentDashboardState,
   issueReporting?: boolean,
   pluginTools?: readonly UDIPluginTool[],
+  tabs?: boolean,
 ) {
   const processed = structuredClone(messages).map((msg) => {
     if (msg.role === 'user' && msg.tool_calls?.length) {
@@ -65,6 +68,7 @@ function constructQueryBody(
   return {
     ...(model ? { model } : {}),
     ...(issueReporting ? { issueReporting: true } : {}),
+    ...(tabs ? { tabs: true } : {}),
     // Only the fields the agent reads, so no key a plugin adds reaches it.
     ...(pluginTools?.length
       ? {
@@ -146,6 +150,7 @@ export async function queryLLM(
     dashboard,
     config.issueReporting,
     config.pluginTools,
+    config.tabs,
   );
 
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
