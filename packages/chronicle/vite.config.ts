@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => ({
     ...(mode === 'lib'
       ? [
           dts({
-            exclude: ['src/App.tsx', 'src/main.tsx', 'src/**/*.test.*'],
+            exclude: ['src/main.tsx', 'src/**/*.test.*'],
             tsconfigPath: resolve(import.meta.dirname, 'tsconfig.app.json'),
             bundleTypes: true,
           }),
