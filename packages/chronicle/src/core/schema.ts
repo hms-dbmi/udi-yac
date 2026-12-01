@@ -4,7 +4,10 @@
 
 export interface TableSpec {
   id: string;
+  /** The CSV file a PCX delivery names this table. */
   file: string;
+  /** The table's entity name in the YAC pcx data package (`resources[].name`). */
+  entity: string;
   fields: Record<string, string[]>;
   required: string[];
 }
@@ -14,6 +17,7 @@ const PATIENT_ID = ['research_id', 'cbtn_cid', 'cid', 'patient_id', 'subject_id'
 export const TABLES: TableSpec[] = [
   {
     id: 'demographics',
+    entity: 'Demographics',
     file: 'pcx_30_demographics_deid.csv',
     fields: {
       patientId: PATIENT_ID,
@@ -29,6 +33,7 @@ export const TABLES: TableSpec[] = [
   },
   {
     id: 'event',
+    entity: 'Event',
     file: 'pcx_30_event_level_deid.csv',
     fields: {
       patientId: PATIENT_ID,
@@ -51,6 +56,7 @@ export const TABLES: TableSpec[] = [
   },
   {
     id: 'surgery',
+    entity: 'Surgery',
     file: 'pcx_30_surgery_level_deid.csv',
     fields: {
       patientId: PATIENT_ID,
@@ -64,6 +70,7 @@ export const TABLES: TableSpec[] = [
   },
   {
     id: 'medicalTherapy',
+    entity: 'Medical Therapy',
     file: 'pcx_30_medical_therapy_level_deid.csv',
     fields: {
       patientId: PATIENT_ID,
@@ -78,6 +85,7 @@ export const TABLES: TableSpec[] = [
   },
   {
     id: 'radiation',
+    entity: 'Radiation',
     file: 'pcx_30_radiation_level_deid.csv',
     fields: {
       patientId: PATIENT_ID,
@@ -99,11 +107,16 @@ export const TABLES: TableSpec[] = [
   },
   {
     id: 'patientLevel',
+    entity: 'Patient',
     file: 'pcx_30_patient_level_deid.csv',
     fields: {
       patientId: PATIENT_ID,
       vitalStatus: ['vital_status'],
-      vitalStatusDay: ['vital_status_date', 'age_at_last_known_status_days'],
+      vitalStatusDay: [
+        'vital_status_date',
+        'age_at_last_known_status_days',
+        'age_at_vital_status_days',
+      ],
       // expected in a future drop
       earliestMriDay: ['earliest_tumor_mri_date', 'age_at_earliest_tumor_mri_days'],
       cancerPredisposition: ['cancer_predispositions', 'cancer_predisposition'],
