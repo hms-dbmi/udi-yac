@@ -7,6 +7,24 @@ import type { UDIPluginCohort, UDIPluginQuery } from '@/types/plugins';
 import type { DashboardState } from '../stores/dashboardStore';
 import type { DataFiltersState } from '../stores/dataFiltersStore';
 import { withLinkedSelections } from './linkedSelections';
+import { parseGrouping, MAX_GROUPS } from './grouping';
+import { splitCohorts } from './splitCohorts';
+
+/** The host-standard `split_by` argument of a split view (see the agent). */
+export interface SplitBy {
+  entity: string;
+  field: string;
+  grouping?: unknown;
+}
+
+export function readSplitBy(args: Record<string, unknown>): SplitBy | null {
+  const raw = args.split_by;
+  if (!raw || typeof raw !== 'object') return null;
+  const { entity, field, grouping } = raw as Record<string, unknown>;
+  return typeof entity === 'string' && typeof field === 'string'
+    ? { entity, field, grouping }
+    : null;
+}
 
 export interface TabStores {
   dashboard: StoreApi<DashboardState>;
@@ -91,9 +109,10 @@ export async function filteredKeys(
 }
 
 /**
- * The subjects the tab's filters keep, as one `all` cohort: the subject
- * entity's primary keys, by the dashboard's own filter builder (as the host
- * cohort report does). Grouped, so a remote package returns every key.
+ * The subjects the tab's filters keep: the subject entity's primary keys, by
+ * the dashboard's own filter builder (as the host cohort report does), as one
+ * `all` cohort — or, with `splitBy`, one cohort per group of that column's
+ * values. Grouped queries, so a remote package returns every key.
  */
 // ponytail: single-column subject keys; composite keys would need `keys`
 // to become records
@@ -101,6 +120,7 @@ export async function resolveCohorts(
   stores: TabStores,
   scope: string,
   subject: string,
+  splitBy: SplitBy | null = null,
 ): Promise<UDIPluginCohort[]> {
   const { resource } = sourceOf(stores.dataPackage, subject);
   const key = resource.schema.primaryKey?.[0];
@@ -109,5 +129,48 @@ export async function resolveCohorts(
     .map((row) => row[key])
     .filter((v) => v != null)
     .map(String);
-  return [{ id: 'all', label: 'All', entity: subject, keys }];
+  if (!splitBy) return [{ id: 'all', label: 'All', entity: subject, keys }];
+  return splitByColumn(stores, scope, subject, key, new Set(keys), splitBy);
+}
+
+/** The (subject key, value) pairs of the split column, unfiltered, then cut. */
+async function splitByColumn(
+  stores: TabStores,
+  scope: string,
+  subject: string,
+  subjectKey: string,
+  keep: Set<string>,
+  splitBy: SplitBy,
+): Promise<UDIPluginCohort[]> {
+  // On the subject's own table the key is its primary key; elsewhere the
+  // column that points at the subject.
+  const link =
+    splitBy.entity === subject
+      ? { originKey: subjectKey }
+      : stores.dataPackage.getState().getSubjectRelationship(splitBy.entity, subject, subject);
+  if (!link) throw new Error(`"${splitBy.entity}" is not linked to "${subject}".`);
+  const { name, source } = sourceOf(stores.dataPackage, splitBy.entity);
+  const result = await queryData(
+    {
+      source: { name, source },
+      transformation: [
+        { groupby: [link.originKey, splitBy.field] },
+        { rollup: { n: { op: 'count' } } },
+      ],
+    },
+    undefined,
+    { displayDataOnly: true, scope },
+  );
+  const rows = (result?.displayData as Row[] | undefined) ?? [];
+  const grouping = parseGrouping(splitBy.grouping as Parameters<typeof parseGrouping>[0]);
+  const pairs = rows
+    .filter((row) => row[link.originKey] != null)
+    .map((row) => ({ key: String(row[link.originKey]), value: row[splitBy.field] }));
+  const cohorts = splitCohorts(pairs, grouping, keep, subject);
+  if (cohorts.length > MAX_GROUPS) {
+    throw new Error(
+      `"${splitBy.field}" has ${cohorts.length} values; group them into at most ${MAX_GROUPS}.`,
+    );
+  }
+  return cohorts;
 }

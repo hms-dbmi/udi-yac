@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { stratumLabel, type Grouping } from './grouping';
+import { splitCohorts } from './splitCohorts';
+
+const cuts: Grouping = { type: 'quantitative', cuts: [5, 10] };
+const nominal = (other: string | null): Grouping => ({
+  type: 'nominal',
+  groups: [{ label: 'White', values: ['White'] }],
+  other,
+});
+
+describe('stratumLabel', () => {
+  it('cuts half-open on the right, like udiagent.stratify', () => {
+    expect(stratumLabel(cuts, 4.9)).toBe('< 5');
+    expect(stratumLabel(cuts, 5)).toBe('5–10');
+    expect(stratumLabel(cuts, 10)).toBe('≥ 10');
+    expect(stratumLabel(cuts, '7')).toBe('5–10');
+    expect(stratumLabel(cuts, 'n/a')).toBeNull();
+  });
+
+  it('puts unclaimed values in other, or nowhere when other is null', () => {
+    expect(stratumLabel(nominal('Other'), 'White')).toBe('White');
+    expect(stratumLabel(nominal('Other'), 'Asian')).toBe('Other');
+    expect(stratumLabel(nominal(null), 'Asian')).toBeNull();
+  });
+
+  it('drops missing values, and uses the value itself without a grouping', () => {
+    expect(stratumLabel(null, null)).toBeNull();
+    expect(stratumLabel(nominal('Other'), '')).toBeNull();
+    expect(stratumLabel(null, 'Male')).toBe('Male');
+  });
+});
+
+describe('splitCohorts', () => {
+  const pairs = [
+    { key: 'a', value: 'Female' },
+    { key: 'b', value: 'Male' },
+    { key: 'c', value: 'Male' },
+    { key: 'd', value: 'Female' },
+    { key: 'e', value: null },
+  ];
+
+  it('makes one cohort per value, keeping only the subjects the filters keep', () => {
+    const cohorts = splitCohorts(pairs, null, new Set(['a', 'b', 'c', 'e']), 'Patient');
+    expect(cohorts).toEqual([
+      { id: 'Female', label: 'Female', entity: 'Patient', keys: ['a'] },
+      { id: 'Male', label: 'Male', entity: 'Patient', keys: ['b', 'c'] },
+    ]);
+  });
+
+  it('follows the grouping order and drops empty strata', () => {
+    const grouping: Grouping = {
+      type: 'nominal',
+      groups: [
+        { label: 'Men', values: ['Male'] },
+        { label: 'Nobody', values: ['Other'] },
+      ],
+      other: 'Everyone else',
+    };
+    const cohorts = splitCohorts(pairs, grouping, new Set(['a', 'b', 'c', 'd']), 'Patient');
+    expect(cohorts.map((c) => [c.label, c.keys])).toEqual([
+      ['Men', ['b', 'c']],
+      ['Everyone else', ['a', 'd']],
+    ]);
+  });
+});
