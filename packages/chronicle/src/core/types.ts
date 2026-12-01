@@ -97,7 +97,6 @@ export interface Anchor {
   eventId: string | null;
 }
 
-
 export interface Episode {
   id: string;
   category: EventCategory;

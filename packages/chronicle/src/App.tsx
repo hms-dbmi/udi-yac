@@ -23,7 +23,9 @@ export default function App() {
   const [anchor, setAnchor] = useState<AnchorId>('first_progression');
 
   useEffect(() => {
-    fetchTables().then(setBundle).catch((e) => setError(String(e)));
+    fetchTables()
+      .then(setBundle)
+      .catch((e) => setError(String(e)));
   }, []);
 
   const roster = useMemo(() => {
@@ -31,7 +33,12 @@ export default function App() {
     return [...bundle.patients.values()]
       .map((p) => {
         const events = bundle.eventsByPatient.get(p.id) ?? [];
-        return { id: p.id, n: events.length, breadth: new Set(events.map((e) => e.category)).size, p };
+        return {
+          id: p.id,
+          n: events.length,
+          breadth: new Set(events.map((e) => e.category)).size,
+          p,
+        };
       })
       .filter((r) => r.n > 0)
       .sort((a, b) => b.breadth - a.breadth || b.n - a.n || a.id.localeCompare(b.id));
@@ -49,7 +56,10 @@ export default function App() {
   }, [bundle, patientId, roster]);
 
   const track = useMemo(() => (story ? deriveTrack(story) : null), [story]);
-  const bands = useMemo(() => (story && track ? buildCourseBands(story, track) : []), [story, track]);
+  const bands = useMemo(
+    () => (story && track ? buildCourseBands(story, track) : []),
+    [story, track],
+  );
 
   useEffect(() => {
     if (!roster.length) return;
@@ -73,7 +83,10 @@ export default function App() {
 
   const p = story.patient;
   const relapses = story.events.filter(
-    (e) => e.eventType === 'progression' || e.eventType === 'recurrence' || e.eventType === 'second_malignancy',
+    (e) =>
+      e.eventType === 'progression' ||
+      e.eventType === 'recurrence' ||
+      e.eventType === 'second_malignancy',
   ).length;
   const surgeries = story.events.filter((e) => e.eventType === 'surgery').length;
   const regimens = story.events.filter((e) => e.eventType === 'chemotherapy').length;
@@ -98,13 +111,28 @@ export default function App() {
         <h1>Chronicle</h1>
         <span className="tag">sketch</span>
         <nav className="viewswitch" role="tablist" aria-label="view">
-          <button role="tab" aria-selected={view === 'single'} className={view === 'single' ? 'on' : ''} onClick={() => setView('single')}>
+          <button
+            role="tab"
+            aria-selected={view === 'single'}
+            className={view === 'single' ? 'on' : ''}
+            onClick={() => setView('single')}
+          >
             single patient
           </button>
-          <button role="tab" aria-selected={view === 'multi'} className={view === 'multi' ? 'on' : ''} onClick={() => setView('multi')}>
+          <button
+            role="tab"
+            aria-selected={view === 'multi'}
+            className={view === 'multi' ? 'on' : ''}
+            onClick={() => setView('multi')}
+          >
             multi patient
           </button>
-          <button role="tab" aria-selected={view === 'km'} className={view === 'km' ? 'on' : ''} onClick={() => setView('km')}>
+          <button
+            role="tab"
+            aria-selected={view === 'km'}
+            className={view === 'km' ? 'on' : ''}
+            onClick={() => setView('km')}
+          >
             survival
           </button>
         </nav>
@@ -113,7 +141,9 @@ export default function App() {
       <section className="who">
         <div>
           <span className="pid">{p.id}</span>
-          <span className="dx">{p.integratedDiagnosis ?? p.diagnosisCohort ?? 'diagnosis not reported'}</span>
+          <span className="dx">
+            {p.integratedDiagnosis ?? p.diagnosisCohort ?? 'diagnosis not reported'}
+          </span>
           <span className="meta">
             {[p.sex, p.birthYear ? `b. ${p.birthYear}` : null, p.organization, p.tumorLocations]
               .filter(Boolean)
@@ -158,67 +188,87 @@ export default function App() {
           <p className="readout">{readout}</p>
 
           <div className="sheet">
-            <SketchTimeline story={story} track={track} bands={bands} selection={selection} onSelect={setSelection} />
+            <SketchTimeline
+              story={story}
+              track={track}
+              bands={bands}
+              selection={selection}
+              onSelect={setSelection}
+            />
             <Legend />
           </div>
 
-          <Inspector story={story} track={track} bands={bands} cohort={cohort} selection={selection} />
+          <Inspector
+            story={story}
+            track={track}
+            bands={bands}
+            cohort={cohort}
+            selection={selection}
+          />
         </>
       )}
 
       {view === 'single' && (
-      <footer>
-        <div className="col">
-          <div className="eyebrow">what the drawing assumes</div>
-          <ul>
-            <li>
-              a course runs from one index event to the next; both edges are abstracted dates
-            </li>
-            {track.assumptions.length === 0 && <li>nothing else beyond the recorded start and stop dates.</li>}
-            {track.assumptions.map((a, i) => (
-              <li key={i}>{a}</li>
-            ))}
-          </ul>
-        </div>
-        <div className="col">
-          <div className="eyebrow">not on the picture</div>
-          <ul>
-            {undated.length > 0 ? (
-              undated.map((e) => (
-                <li key={e.id}>
-                  <button className="link" onClick={() => setSelection({ kind: 'event', id: e.id })}>
-                    {e.label}
-                  </button>{' '}
-                  — no usable date (“{e.time.raw.start || 'empty'}”)
-                </li>
-              ))
-            ) : (
-              <li>every abstracted row for this patient landed on the axis.</li>
-            )}
-            <li>
-              imaging, pathology, specimens, labs, CSF, performance status, trial enrollment, clinical notes
-            </li>
-          </ul>
-        </div>
-        <div className="col">
-          <div className="eyebrow">where it comes from</div>
-          <ul>
-            <li>
-              {bundle.patients.size.toLocaleString()} patients across {Object.keys(bundle.health.rowCounts).length}{' '}
-              tables; cohort reference values computed over {cohort.patientsScanned.toLocaleString()} of them.
-            </li>
-            <li>
-              event spec, adapters, and course composition come from <code>src/core</code>
-            </li>
-            <li>
-              read from the tables in <code>data/</code>, which is gitignored and never bundled into a build
-            </li>
-            {bundle.health.unresolved.length > 0 && (
-              <li>unresolved columns: {bundle.health.unresolved.join(', ')}</li>
-            )}
-          </ul>
-        </div>
-      </footer>
+        <footer>
+          <div className="col">
+            <div className="eyebrow">what the drawing assumes</div>
+            <ul>
+              <li>
+                a course runs from one index event to the next; both edges are abstracted dates
+              </li>
+              {track.assumptions.length === 0 && (
+                <li>nothing else beyond the recorded start and stop dates.</li>
+              )}
+              {track.assumptions.map((a, i) => (
+                <li key={i}>{a}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="col">
+            <div className="eyebrow">not on the picture</div>
+            <ul>
+              {undated.length > 0 ? (
+                undated.map((e) => (
+                  <li key={e.id}>
+                    <button
+                      className="link"
+                      onClick={() => setSelection({ kind: 'event', id: e.id })}
+                    >
+                      {e.label}
+                    </button>{' '}
+                    — no usable date (“{e.time.raw.start || 'empty'}”)
+                  </li>
+                ))
+              ) : (
+                <li>every abstracted row for this patient landed on the axis.</li>
+              )}
+              <li>
+                imaging, pathology, specimens, labs, CSF, performance status, trial enrollment,
+                clinical notes
+              </li>
+            </ul>
+          </div>
+          <div className="col">
+            <div className="eyebrow">where it comes from</div>
+            <ul>
+              <li>
+                {bundle.patients.size.toLocaleString()} patients across{' '}
+                {Object.keys(bundle.health.rowCounts).length} tables; cohort reference values
+                computed over {cohort.patientsScanned.toLocaleString()} of them.
+              </li>
+              <li>
+                event spec, adapters, and course composition come from <code>src/core</code>
+              </li>
+              <li>
+                read from the tables in <code>data/</code>, which is gitignored and never bundled
+                into a build
+              </li>
+              {bundle.health.unresolved.length > 0 && (
+                <li>unresolved columns: {bundle.health.unresolved.join(', ')}</li>
+              )}
+            </ul>
+          </div>
+        </footer>
       )}
     </div>
   );

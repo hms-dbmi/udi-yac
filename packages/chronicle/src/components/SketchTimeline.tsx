@@ -4,7 +4,21 @@ import { DAYS_PER_YEAR } from '../core';
 import { human, type Track } from '../story/states';
 import { COURSE_STYLE, courseAt, type CourseBand } from '../story/courses';
 import { buildLanes, type Lane } from '../story/lanes';
-import { INK, INK_SOFT, MARKER, PD, RT, SURG, TX, base, bracket, cross, diamond, rough, triangle } from '../rough/pen';
+import {
+  INK,
+  INK_SOFT,
+  MARKER,
+  PD,
+  RT,
+  SURG,
+  TX,
+  base,
+  bracket,
+  cross,
+  diamond,
+  rough,
+  triangle,
+} from '../rough/pen';
 import type { Selection } from '../selection';
 
 interface Props {
@@ -76,7 +90,8 @@ function assignTiers<T extends { x: number; w: number }>(items: T[]): number[] {
     }
     if (chosen === -1) {
       chosen = 0;
-      for (let t = 1; t < MAX_TIERS; t++) if ((rightEdge[t] ?? 0) < (rightEdge[chosen] ?? 0)) chosen = t;
+      for (let t = 1; t < MAX_TIERS; t++)
+        if ((rightEdge[t] ?? 0) < (rightEdge[chosen] ?? 0)) chosen = t;
     }
     rightEdge[chosen] = it.x + it.w / 2;
     tiers[i] = chosen;
@@ -90,13 +105,19 @@ const clampLabel = (x: number, w: number, width: number) =>
 function axisTicks(d0: number, d1: number, anchor: number): { day: number; label: string }[] {
   const spanYears = (d1 - d0) / DAYS_PER_YEAR;
   const stepY =
-    spanYears <= 0.2 ? 1 / 52
-    : spanYears <= 0.6 ? 1 / 12
-    : spanYears <= 1.5 ? 0.25
-    : spanYears <= 3 ? 0.5
-    : spanYears <= 8 ? 1
-    : spanYears <= 18 ? 2
-    : 5;
+    spanYears <= 0.2
+      ? 1 / 52
+      : spanYears <= 0.6
+        ? 1 / 12
+        : spanYears <= 1.5
+          ? 0.25
+          : spanYears <= 3
+            ? 0.5
+            : spanYears <= 8
+              ? 1
+              : spanYears <= 18
+                ? 2
+                : 5;
   const out: { day: number; label: string }[] = [];
   const firstK = Math.ceil((d0 - anchor) / DAYS_PER_YEAR / stepY);
   const lastK = Math.floor((d1 - anchor) / DAYS_PER_YEAR / stepY);
@@ -106,10 +127,13 @@ function axisTicks(d0: number, d1: number, anchor: number): { day: number; label
     const day = anchor + years * DAYS_PER_YEAR;
     const sign = years > 0 ? '+' : '';
     const label =
-      Math.abs(years) < 1e-9 ? 'dx'
-      : stepY < 1 / 11 ? `${sign}${Math.round(years * 52)}w`
-      : stepY < 1 ? `${sign}${Math.round(years * 12)}mo`
-      : `${sign}${years}y`;
+      Math.abs(years) < 1e-9
+        ? 'dx'
+        : stepY < 1 / 11
+          ? `${sign}${Math.round(years * 52)}w`
+          : stepY < 1
+            ? `${sign}${Math.round(years * 12)}mo`
+            : `${sign}${years}y`;
     out.push({ day, label });
   }
   return out;
@@ -128,13 +152,30 @@ function glyph(
   const sw = on ? 2 : 1.15;
   switch (e.eventType) {
     case 'diagnosis':
-      return pen.circle(cx, cy, r * 2, base(key, { fill: INK, fillStyle: 'solid', stroke: INK, strokeWidth: sw, roughness: 0.85 }));
+      return pen.circle(
+        cx,
+        cy,
+        r * 2,
+        base(key, { fill: INK, fillStyle: 'solid', stroke: INK, strokeWidth: sw, roughness: 0.85 }),
+      );
     case 'progression':
     case 'recurrence':
     case 'second_malignancy':
-      return diamond(pen, cx, cy, r + 1.5, key, { fill: PD, fillStyle: 'cross-hatch', hachureGap: 3.5, stroke: PD, strokeWidth: sw });
+      return diamond(pen, cx, cy, r + 1.5, key, {
+        fill: PD,
+        fillStyle: 'cross-hatch',
+        hachureGap: 3.5,
+        stroke: PD,
+        strokeWidth: sw,
+      });
     case 'surgery':
-      return triangle(pen, cx, cy, r + 1.5, key, { fill: SURG, fillStyle: 'hachure', hachureGap: 3.5, stroke: SURG, strokeWidth: sw });
+      return triangle(pen, cx, cy, r + 1.5, key, {
+        fill: SURG,
+        fillStyle: 'hachure',
+        hachureGap: 3.5,
+        stroke: SURG,
+        strokeWidth: sw,
+      });
     case 'death':
       return cross(pen, cx, cy, r, key, { stroke: INK, strokeWidth: sw + 0.4 });
     default:
@@ -163,7 +204,10 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
   const full = useMemo<[number, number]>(() => {
     const dated = story.events.filter((e) => e.time.startDay != null);
     const lo = Math.min(track.anchorDay, ...dated.map((e) => e.time.startDay as number));
-    const hi = Math.max(track.terminalDay, ...dated.map((e) => e.time.endDay ?? (e.time.startDay as number)));
+    const hi = Math.max(
+      track.terminalDay,
+      ...dated.map((e) => e.time.endDay ?? (e.time.startDay as number)),
+    );
     const pad = Math.max((hi - lo) * 0.03, 15);
     return [lo - pad, hi + pad];
   }, [story, track]);
@@ -256,12 +300,15 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
       const perPxView = (d.win[1] - d.win[0]) / innerW;
       const dx = px - d.px;
       if (d.kind === 'move') setWin(clampWin(d.win[0] + dx * perPxFull, d.win[1] + dx * perPxFull));
-      else if (d.kind === 'left') setWin(clampWin(Math.min(d.win[0] + dx * perPxFull, d.win[1] - MIN_WINDOW_DAYS), d.win[1]));
-      else if (d.kind === 'right') setWin(clampWin(d.win[0], Math.max(d.win[1] + dx * perPxFull, d.win[0] + MIN_WINDOW_DAYS)));
+      else if (d.kind === 'left')
+        setWin(clampWin(Math.min(d.win[0] + dx * perPxFull, d.win[1] - MIN_WINDOW_DAYS), d.win[1]));
+      else if (d.kind === 'right')
+        setWin(clampWin(d.win[0], Math.max(d.win[1] + dx * perPxFull, d.win[0] + MIN_WINDOW_DAYS)));
       else if (d.kind === 'new') {
         const here = dayAtFull(px);
         setWin(clampWin(Math.min(d.anchorDay, here), Math.max(d.anchorDay, here)));
-      } else if (d.kind === 'pan') setWin(clampWin(d.win[0] - dx * perPxView, d.win[1] - dx * perPxView));
+      } else if (d.kind === 'pan')
+        setWin(clampWin(d.win[0] - dx * perPxView, d.win[1] - dx * perPxView));
     });
   };
 
@@ -328,10 +375,21 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
         if (row === -1) row = Math.min(rowEnds.length, 2);
         rowEnds[row] = eDay;
         const label = e.label.length > 30 ? e.label.slice(0, 29) + '…' : e.label;
-        return { e, row, x0: Math.max(x(s), left), x1: Math.min(Math.max(x(eDay), x(s) + 7), right), label, openEnd: !hasEnd };
+        return {
+          e,
+          row,
+          x0: Math.max(x(s), left),
+          x1: Math.min(Math.max(x(eDay), x(s) + 7), right),
+          label,
+          openEnd: !hasEnd,
+        };
       });
       const rows = Math.max(1, ...spanMeta.map((s) => s.row + 1));
-      const spanLabelMeta = spanMeta.map((s) => ({ ...s, x: (s.x0 + s.x1) / 2, w: textWidth(s.label) }));
+      const spanLabelMeta = spanMeta.map((s) => ({
+        ...s,
+        x: (s.x0 + s.x1) / 2,
+        w: textWidth(s.label),
+      }));
       const spanTiers = assignTiers(spanLabelMeta);
       spans = spanLabelMeta.map((s, i) => ({
         event: s.e,
@@ -353,7 +411,14 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
         y += GROUP_H;
         if (openGroups[g.id] !== false)
           for (const lane of g.lanes) {
-            laneRows.push({ kind: 'lane', id: lane.id, label: lane.label, sub: lane.sub, y: y + LANE_H / 2, lane });
+            laneRows.push({
+              kind: 'lane',
+              id: lane.id,
+              label: lane.label,
+              sub: lane.sub,
+              y: y + LANE_H / 2,
+              lane,
+            });
             y += LANE_H;
           }
         y += 10;
@@ -364,7 +429,20 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
     const axisY = contentBottom + 20;
     const brackets = track.measures.filter((m) => m.bracket);
     const height = axisY + 46 + brackets.length * 24 + 10;
-    return { pointMarks, spans, laneRows, railY, lowerTop, axisY, contentBottom, height, brackets, left, right, inView };
+    return {
+      pointMarks,
+      spans,
+      laneRows,
+      railY,
+      lowerTop,
+      axisY,
+      contentBottom,
+      height,
+      brackets,
+      left,
+      right,
+      inView,
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [story, track, width, view[0], view[1], mode, groups, openGroups]);
 
@@ -385,20 +463,32 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
       const st = COURSE_STYLE[b.kind];
       const on = selection?.kind === 'course' && selection.id === b.id;
       cg.appendChild(
-        pen.rectangle(x0, COURSE_Y, w, COURSE_H, base(b.id, {
-          fill: st.color,
-          fillStyle: st.fillStyle,
-          hachureAngle: st.hachureAngle,
-          hachureGap: st.hachureGap,
-          fillWeight: 0.7,
-          roughness: 0.95,
-          stroke: st.color,
-          strokeWidth: on ? 2 : 1.1,
-        })),
+        pen.rectangle(
+          x0,
+          COURSE_Y,
+          w,
+          COURSE_H,
+          base(b.id, {
+            fill: st.color,
+            fillStyle: st.fillStyle,
+            hachureAngle: st.hachureAngle,
+            hachureGap: st.hachureGap,
+            fillWeight: 0.7,
+            roughness: 0.95,
+            stroke: st.color,
+            strokeWidth: on ? 2 : 1.1,
+          }),
+        ),
       );
       if (on)
         cg.appendChild(
-          pen.rectangle(x0 - 4, COURSE_Y - 5, w + 8, COURSE_H + 10, base(b.id + ':sel', { stroke: MARKER, strokeWidth: 1.5, roughness: 2 })),
+          pen.rectangle(
+            x0 - 4,
+            COURSE_Y - 5,
+            w + 8,
+            COURSE_H + 10,
+            base(b.id + ':sel', { stroke: MARKER, strokeWidth: 1.5, roughness: 2 }),
+          ),
         );
       if (b.openEnd)
         cg.appendChild(
@@ -417,36 +507,58 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
     for (const e of story.events) {
       if (e.time.startDay == null) continue;
       const px = xFull(e.time.startDay);
-      cg.appendChild(pen.line(px, TICK_Y, px, TICK_Y + 9, base('t' + e.id, { stroke: INK_SOFT, strokeWidth: 0.8, roughness: 0.8 })));
+      cg.appendChild(
+        pen.line(
+          px,
+          TICK_Y,
+          px,
+          TICK_Y + 9,
+          base('t' + e.id, { stroke: INK_SOFT, strokeWidth: 0.8, roughness: 0.8 }),
+        ),
+      );
     }
 
     // window
     cg.appendChild(
-      pen.rectangle(xFull(view[0]), COURSE_Y - 5, Math.max(xFull(view[1]) - xFull(view[0]), 3), COURSE_H + 20, base('brush', {
-        stroke: MARKER,
-        strokeWidth: 1.4,
-        roughness: 1.3,
-      })),
+      pen.rectangle(
+        xFull(view[0]),
+        COURSE_Y - 5,
+        Math.max(xFull(view[1]) - xFull(view[0]), 3),
+        COURSE_H + 20,
+        base('brush', {
+          stroke: MARKER,
+          strokeWidth: 1.4,
+          roughness: 1.3,
+        }),
+      ),
     );
 
     if (mode === 'single') {
       // 2a. one rail
-      pg.appendChild(pen.line(L.left, L.railY, L.right, L.railY, base('rail', { strokeWidth: 1.3 })));
+      pg.appendChild(
+        pen.line(L.left, L.railY, L.right, L.railY, base('rail', { strokeWidth: 1.3 })),
+      );
 
       for (const s of L.spans) {
         const y = L.railY + s.row * ROW_H - CAP_H / 2;
         const isRt = s.event.category === 'radiation';
         const on = selection?.kind === 'event' && selection.id === s.event.id;
         pg.appendChild(
-          pen.rectangle(s.x0, y, Math.max(s.x1 - s.x0, 7), CAP_H, base(s.event.id, {
-            fill: isRt ? RT : TX,
-            fillStyle: isRt ? 'zigzag' : 'hachure',
-            hachureAngle: isRt ? 60 : -41,
-            hachureGap: 4,
-            fillWeight: 1.1,
-            stroke: isRt ? RT : TX,
-            strokeWidth: on ? 1.9 : 1.05,
-          })),
+          pen.rectangle(
+            s.x0,
+            y,
+            Math.max(s.x1 - s.x0, 7),
+            CAP_H,
+            base(s.event.id, {
+              fill: isRt ? RT : TX,
+              fillStyle: isRt ? 'zigzag' : 'hachure',
+              hachureAngle: isRt ? 60 : -41,
+              hachureGap: 4,
+              fillWeight: 1.1,
+              stroke: isRt ? RT : TX,
+              strokeWidth: on ? 1.9 : 1.05,
+            }),
+          ),
         );
         if (s.openEnd && s.x1 < L.right - 8)
           pg.appendChild(
@@ -460,15 +572,27 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
             ),
           );
         pg.appendChild(
-          pen.line((s.x0 + s.x1) / 2, y + CAP_H + 1, s.lx, L.lowerTop + s.tier * TIER_H - 9, base(s.event.id + ':lead', {
-            stroke: INK_SOFT,
-            strokeWidth: 0.7,
-            roughness: 0.8,
-          })),
+          pen.line(
+            (s.x0 + s.x1) / 2,
+            y + CAP_H + 1,
+            s.lx,
+            L.lowerTop + s.tier * TIER_H - 9,
+            base(s.event.id + ':lead', {
+              stroke: INK_SOFT,
+              strokeWidth: 0.7,
+              roughness: 0.8,
+            }),
+          ),
         );
         if (on)
           pg.appendChild(
-            pen.rectangle(s.x0 - 4, y - 4, Math.max(s.x1 - s.x0, 7) + 8, CAP_H + 8, base(s.event.id + ':sel', { stroke: MARKER, strokeWidth: 1.5, roughness: 2 })),
+            pen.rectangle(
+              s.x0 - 4,
+              y - 4,
+              Math.max(s.x1 - s.x0, 7) + 8,
+              CAP_H + 8,
+              base(s.event.id + ':sel', { stroke: MARKER, strokeWidth: 1.5, roughness: 2 }),
+            ),
           );
       }
 
@@ -476,19 +600,41 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
         const on = selection?.kind === 'event' && selection.id === p.event.id;
         pg.appendChild(glyph(pen, p.event, p.x, L.railY, 7.5, on));
         pg.appendChild(
-          pen.line(p.lx, DETAIL_TOP + 5 + p.tier * TIER_H, p.x, L.railY - 10, base(p.event.id + ':lead', {
-            stroke: INK_SOFT,
-            strokeWidth: 0.7,
-            roughness: 0.8,
-          })),
+          pen.line(
+            p.lx,
+            DETAIL_TOP + 5 + p.tier * TIER_H,
+            p.x,
+            L.railY - 10,
+            base(p.event.id + ':lead', {
+              stroke: INK_SOFT,
+              strokeWidth: 0.7,
+              roughness: 0.8,
+            }),
+          ),
         );
-        if (on) pg.appendChild(pen.circle(p.x, L.railY, 30, base(p.event.id + ':sel', { stroke: MARKER, strokeWidth: 1.5, roughness: 2.2 })));
+        if (on)
+          pg.appendChild(
+            pen.circle(
+              p.x,
+              L.railY,
+              30,
+              base(p.event.id + ':sel', { stroke: MARKER, strokeWidth: 1.5, roughness: 2.2 }),
+            ),
+          );
       }
     } else {
       // 2b. lanes
       for (const row of L.laneRows) {
         if (row.kind !== 'lane' || !row.lane) continue;
-        pg.appendChild(pen.line(L.left, row.y, L.right, row.y, base('lane' + row.id, { stroke: INK_SOFT, strokeWidth: 0.55, roughness: 0.9 })));
+        pg.appendChild(
+          pen.line(
+            L.left,
+            row.y,
+            L.right,
+            row.y,
+            base('lane' + row.id, { stroke: INK_SOFT, strokeWidth: 0.55, roughness: 0.9 }),
+          ),
+        );
         for (const e of row.lane.events) {
           if (!L.inView(e)) continue;
           const on = selection?.kind === 'event' && selection.id === e.id;
@@ -500,36 +646,84 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
             const x1 = Math.min(Math.max(x(eDay), x(s) + 6), L.right);
             const isRt = e.category === 'radiation';
             pg.appendChild(
-              pen.rectangle(x0, row.y - 5, Math.max(x1 - x0, 6), 10, base(e.id + row.id, {
-                fill: isRt ? RT : TX,
-                fillStyle: isRt ? 'zigzag' : 'hachure',
-                hachureAngle: isRt ? 60 : -41,
-                hachureGap: 4,
-                fillWeight: 1,
-                stroke: isRt ? RT : TX,
-                strokeWidth: on ? 1.9 : 1,
-              })),
+              pen.rectangle(
+                x0,
+                row.y - 5,
+                Math.max(x1 - x0, 6),
+                10,
+                base(e.id + row.id, {
+                  fill: isRt ? RT : TX,
+                  fillStyle: isRt ? 'zigzag' : 'hachure',
+                  hachureAngle: isRt ? 60 : -41,
+                  hachureGap: 4,
+                  fillWeight: 1,
+                  stroke: isRt ? RT : TX,
+                  strokeWidth: on ? 1.9 : 1,
+                }),
+              ),
             );
             if (on)
               pg.appendChild(
-                pen.rectangle(x0 - 3, row.y - 9, Math.max(x1 - x0, 6) + 6, 18, base(e.id + row.id + ':sel', { stroke: MARKER, strokeWidth: 1.4, roughness: 2 })),
+                pen.rectangle(
+                  x0 - 3,
+                  row.y - 9,
+                  Math.max(x1 - x0, 6) + 6,
+                  18,
+                  base(e.id + row.id + ':sel', { stroke: MARKER, strokeWidth: 1.4, roughness: 2 }),
+                ),
               );
           } else {
             pg.appendChild(glyph(pen, e, x(s), row.y, 6, on, row.id));
-            if (on) pg.appendChild(pen.circle(x(s), row.y, 24, base(e.id + row.id + ':sel', { stroke: MARKER, strokeWidth: 1.4, roughness: 2.2 })));
+            if (on)
+              pg.appendChild(
+                pen.circle(
+                  x(s),
+                  row.y,
+                  24,
+                  base(e.id + row.id + ':sel', {
+                    stroke: MARKER,
+                    strokeWidth: 1.4,
+                    roughness: 2.2,
+                  }),
+                ),
+              );
           }
         }
       }
     }
 
     // 3. axis and measured spans
-    pg.appendChild(pen.line(L.left, L.axisY, L.right, L.axisY, base('axis', { stroke: INK_SOFT, strokeWidth: 1 })));
+    pg.appendChild(
+      pen.line(
+        L.left,
+        L.axisY,
+        L.right,
+        L.axisY,
+        base('axis', { stroke: INK_SOFT, strokeWidth: 1 }),
+      ),
+    );
     for (const t of axisTicks(view[0], view[1], track.anchorDay))
-      pg.appendChild(pen.line(x(t.day), L.axisY - 4, x(t.day), L.axisY + 4, base('tick' + t.label, { stroke: INK_SOFT, strokeWidth: 0.9, roughness: 0.8 })));
+      pg.appendChild(
+        pen.line(
+          x(t.day),
+          L.axisY - 4,
+          x(t.day),
+          L.axisY + 4,
+          base('tick' + t.label, { stroke: INK_SOFT, strokeWidth: 0.9, roughness: 0.8 }),
+        ),
+      );
 
     L.brackets.forEach((m, i) => {
       if (m.toDay < view[0] || m.fromDay > view[1]) return;
-      pg.appendChild(bracket(pen, Math.max(x(m.fromDay), L.left), Math.min(x(m.toDay), L.right), L.axisY + 50 + i * 24, 'br' + m.id));
+      pg.appendChild(
+        bracket(
+          pen,
+          Math.max(x(m.fromDay), L.left),
+          Math.min(x(m.toDay), L.right),
+          L.axisY + 50 + i * 24,
+          'br' + m.id,
+        ),
+      );
     });
   }, [L, track, story, bands, selection, view[0], view[1], mode, width]);
 
@@ -551,15 +745,33 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
       >
         <defs>
           <clipPath id="plot-clip">
-            <rect x={GUTTER - 2} y={DETAIL_TOP - 16} width={width - GUTTER - PAD_R + 4} height={L.height} />
+            <rect
+              x={GUTTER - 2}
+              y={DETAIL_TOP - 16}
+              width={width - GUTTER - PAD_R + 4}
+              height={L.height}
+            />
           </clipPath>
           <clipPath id="course-clip">
-            <rect x={GUTTER - 2} y={0} width={width - GUTTER - PAD_R + 4} height={DETAIL_TOP - 18} />
+            <rect
+              x={GUTTER - 2}
+              y={0}
+              width={width - GUTTER - PAD_R + 4}
+              height={DETAIL_TOP - 18}
+            />
           </clipPath>
         </defs>
 
         {/* empty strip: drag here for a new window */}
-        <rect className="ctx-bg" x={GUTTER} y={COURSE_Y - 6} width={innerW} height={COURSE_H + 24} onPointerDown={startDrag('new')} onDoubleClick={() => setWin(null)} />
+        <rect
+          className="ctx-bg"
+          x={GUTTER}
+          y={COURSE_Y - 6}
+          width={innerW}
+          height={COURSE_H + 24}
+          onPointerDown={startDrag('new')}
+          onDoubleClick={() => setWin(null)}
+        />
 
         <g ref={courseLayer} clipPath="url(#course-clip)" />
 
@@ -571,10 +783,17 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
             const w = x1 - x0;
             const dur = human(b.endDay - b.startDay);
             const long = `${b.label} · ${dur}`;
-            const text = w > textWidth(long) + 12 ? long : w > textWidth(b.short) + 8 ? b.short : '';
+            const text =
+              w > textWidth(long) + 12 ? long : w > textWidth(b.short) + 8 ? b.short : '';
             if (!text) return null;
             return (
-              <text key={b.id} className="course-lbl" x={(x0 + x1) / 2} y={COURSE_Y + COURSE_H / 2 + 4} textAnchor="middle">
+              <text
+                key={b.id}
+                className="course-lbl"
+                x={(x0 + x1) / 2}
+                y={COURSE_Y + COURSE_H / 2 + 4}
+                textAnchor="middle"
+              >
                 {text}
               </text>
             );
@@ -601,13 +820,34 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
 
         {zoomed && (
           <>
-            <rect className="brush-handle" x={xFull(view[0]) - 4} y={COURSE_Y - 5} width={8} height={COURSE_H + 20} onPointerDown={startDrag('left')} />
-            <rect className="brush-handle" x={xFull(view[1]) - 4} y={COURSE_Y - 5} width={8} height={COURSE_H + 20} onPointerDown={startDrag('right')} />
+            <rect
+              className="brush-handle"
+              x={xFull(view[0]) - 4}
+              y={COURSE_Y - 5}
+              width={8}
+              height={COURSE_H + 20}
+              onPointerDown={startDrag('left')}
+            />
+            <rect
+              className="brush-handle"
+              x={xFull(view[1]) - 4}
+              y={COURSE_Y - 5}
+              width={8}
+              height={COURSE_H + 20}
+              onPointerDown={startDrag('right')}
+            />
           </>
         )}
 
         {/* pan surface for the detail region */}
-        <rect className="pan-bg" x={GUTTER} y={DETAIL_TOP - 14} width={innerW} height={L.axisY - DETAIL_TOP + 30} onPointerDown={startDrag('pan')} />
+        <rect
+          className="pan-bg"
+          x={GUTTER}
+          y={DETAIL_TOP - 14}
+          width={innerW}
+          height={L.axisY - DETAIL_TOP + 30}
+          onPointerDown={startDrag('pan')}
+        />
 
         <g ref={plotLayer} clipPath="url(#plot-clip)" />
 
@@ -630,7 +870,12 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
 
           {mode === 'single' ? (
             <>
-              <text className="gut-toggle" x={12} y={L.railY + 4} onClick={() => setMode('expanded')}>
+              <text
+                className="gut-toggle"
+                x={12}
+                y={L.railY + 4}
+                onClick={() => setMode('expanded')}
+              >
                 ▸ every event
               </text>
               {here && (
@@ -641,12 +886,23 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
             </>
           ) : (
             <>
-              <text className="gut-toggle" x={12} y={DETAIL_TOP + 6} onClick={() => setMode('single')}>
+              <text
+                className="gut-toggle"
+                x={12}
+                y={DETAIL_TOP + 6}
+                onClick={() => setMode('single')}
+              >
                 ▾ back to one rail
               </text>
               {L.laneRows.map((r) =>
                 r.kind === 'group' ? (
-                  <text key={r.id} className="gut-group" x={12} y={r.y} onClick={() => setOpenGroups((o) => ({ ...o, [r.id]: o[r.id] === false }))}>
+                  <text
+                    key={r.id}
+                    className="gut-group"
+                    x={12}
+                    y={r.y}
+                    onClick={() => setOpenGroups((o) => ({ ...o, [r.id]: o[r.id] === false }))}
+                  >
                     {openGroups[r.id] === false ? '▸' : '▾'} {r.label}
                   </text>
                 ) : (
@@ -691,7 +947,13 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
           )}
 
           {ticks.map((t) => (
-            <text key={t.label} className="ax-lbl" x={x(t.day)} y={L.axisY + 16} textAnchor="middle">
+            <text
+              key={t.label}
+              className="ax-lbl"
+              x={x(t.day)}
+              y={L.axisY + 16}
+              textAnchor="middle"
+            >
               {t.label}
             </text>
           ))}
@@ -704,7 +966,13 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
             const text = `${m.label} — ${human(m.days)}`;
             const cx = (Math.max(x(m.fromDay), L.left) + Math.min(x(m.toDay), L.right)) / 2;
             return (
-              <text key={m.id} className="br-lbl" x={clampLabel(cx, textWidth(text), width)} y={L.axisY + 46 + i * 24} textAnchor="middle">
+              <text
+                key={m.id}
+                className="br-lbl"
+                x={clampLabel(cx, textWidth(text), width)}
+                y={L.axisY + 46 + i * 24}
+                textAnchor="middle"
+              >
                 {text}
               </text>
             );
@@ -715,7 +983,14 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
         <g clipPath="url(#plot-clip)">
           {mode === 'single' &&
             L.pointMarks.map((p) => (
-              <circle key={p.event.id} className="hit" cx={p.x} cy={L.railY} r={11} onClick={() => onSelect({ kind: 'event', id: p.event.id })}>
+              <circle
+                key={p.event.id}
+                className="hit"
+                cx={p.x}
+                cy={L.railY}
+                r={11}
+                onClick={() => onSelect({ kind: 'event', id: p.event.id })}
+              >
                 <title>{`${p.event.label} — ${p.event.detail}`}</title>
               </circle>
             ))}
@@ -762,7 +1037,8 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
       </svg>
 
       <div className="hint">
-        click a course band to frame it · drag across the bands for any window · scroll to zoom, drag to pan
+        click a course band to frame it · drag across the bands for any window · scroll to zoom,
+        drag to pan
         {zoomed ? ' · double-click to reset' : ''}
       </div>
     </div>
