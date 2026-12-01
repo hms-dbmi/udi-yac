@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useDataPackage } from '@/app/UDIChatContext';
+import { useDataPackage, useTabScope } from '@/app/UDIChatContext';
 import type { CategoricalDomain, IntervalDomain } from '@/types/dataPackage';
 import { joinDataPath } from '@/features/data-package';
 import type { TemplateArgValue } from '@/types/messages';
@@ -466,6 +466,7 @@ function QuantitativeEditor({
   onApply: (g: Grouping) => void;
   disabled: boolean;
 }) {
+  const scope = useTabScope();
   const cuts = draft?.type === 'quantitative' ? draft.cuts : [];
   const dataPackage = useDataPackage((s) => s.dataPackage);
 
@@ -497,6 +498,7 @@ function QuantitativeEditor({
 
   const { displayData } = useQueryData(spec ?? { source: { name: '', source: '' } }, {
     enabled: spec !== null,
+    scope,
   });
 
   const { bins, min, max } = useMemo(() => {

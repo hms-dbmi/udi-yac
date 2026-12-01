@@ -13,9 +13,7 @@ import {
 import {
   useApiConfig,
   useConversationStore,
-  useDashboardStore,
-  useDataFiltersStore,
-  useMemoryBankStore,
+  useTabsStore,
   useGlobal,
   useGlobalStore,
   useTracker,
@@ -23,7 +21,8 @@ import {
 } from '@/app/UDIChatContext';
 import type { IssueReportSource } from '@/stores/globalStore';
 import { postIssueReport } from '../api/issueReport';
-import { currentSessionExport } from '../utils/dashboardSerialization';
+import { currentTabsExport } from '../utils/dashboardSerialization';
+import { MAIN_TAB_NAME } from '../stores/tabsStore';
 
 interface IssueReportFormProps {
   apiConfig: ApiConfig;
@@ -164,9 +163,7 @@ export function IssueReportDialog() {
   const { open, draft, source } = useGlobal((s) => s.issueReport);
   const globalStore = useGlobalStore();
   const conversationStore = useConversationStore();
-  const dashboardStore = useDashboardStore();
-  const dataFiltersStore = useDataFiltersStore();
-  const memoryBankStore = useMemoryBankStore();
+  const tabsStore = useTabsStore();
   const apiConfig = useApiConfig();
   const trackEvent = useTracker();
 
@@ -189,14 +186,7 @@ export function IssueReportDialog() {
             apiConfig={apiConfig}
             draft={draft}
             source={source}
-            getSession={() =>
-              currentSessionExport(
-                conversationStore.getState(),
-                dashboardStore.getState(),
-                dataFiltersStore.getState(),
-                memoryBankStore,
-              )
-            }
+            getSession={() => currentTabsExport(tabsStore.getState(), MAIN_TAB_NAME)}
             getConversationId={() => conversationStore.getState().conversationId}
             onDone={close}
             onEvent={trackEvent}

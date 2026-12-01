@@ -8,29 +8,25 @@ import {
   type ReactNode,
 } from 'react';
 import { useStore, type StoreApi } from 'zustand';
+import { clearAllSelections, disposeSelectionScope } from 'udi-toolkit/react';
 import type { DownloadAction, EntityIconMap } from '@/features/dashboard';
 import type { TrackerFn } from '@/app/UDIChatConfig';
 import { generateEventId } from '@/lib/utils';
-import {
-  createConversationStore,
-  type ConversationState,
-} from '@/features/chat/stores/conversationStore';
-import {
-  createDashboardStore,
-  type DashboardState,
-} from '@/features/dashboard/stores/dashboardStore';
+import type { ConversationState } from '@/features/chat/stores/conversationStore';
+import type { DashboardState } from '@/features/dashboard/stores/dashboardStore';
 import {
   createDataPackageStore,
   type DataPackageState,
 } from '@/features/data-package/stores/dataPackageStore';
+import type { DataFiltersState } from '@/features/dashboard/stores/dataFiltersStore';
+import type { MemoryBankState } from '@/features/dashboard/stores/memoryBankStore';
 import {
-  createDataFiltersStore,
-  type DataFiltersState,
-} from '@/features/dashboard/stores/dataFiltersStore';
-import {
-  createMemoryBankStore,
-  type MemoryBankState,
-} from '@/features/dashboard/stores/memoryBankStore';
+  createTabsStore,
+  tabScope,
+  MAIN_TAB_ID,
+  type DashboardTab,
+  type TabsState,
+} from '@/features/dashboard/stores/tabsStore';
 import { createGlobalStore, type GlobalState, type ReadOnlyOption } from '@/stores/globalStore';
 import { registerSnapshotSource } from './snapshotRegistry';
 
@@ -41,6 +37,23 @@ interface UDIChatStores {
   dataFilters: StoreApi<DataFiltersState>;
   memoryBank: StoreApi<MemoryBankState>;
   global: StoreApi<GlobalState>;
+  tabs: StoreApi<TabsState>;
+  /** The tab whose session stores these are. */
+  tabId: string;
+}
+
+/** The stores every tab shares; a tab adds its own session stores. */
+type SharedStores = Pick<UDIChatStores, 'dataPackage' | 'global' | 'tabs'>;
+
+function storesFor(shared: SharedStores, tab: DashboardTab): UDIChatStores {
+  return {
+    ...shared,
+    conversation: tab.conversation,
+    dashboard: tab.dashboard,
+    dataFilters: tab.dataFilters,
+    memoryBank: tab.memoryBank,
+    tabId: tab.id,
+  };
 }
 
 const UDIChatContext = createContext<UDIChatStores | null>(null);
@@ -65,27 +78,30 @@ export function UDIChatProvider({
   fontScale?: number;
   refitOnReadOnlyChange?: boolean;
 }) {
-  const storesRef = useRef<UDIChatStores | null>(null);
+  const storesRef = useRef<SharedStores | null>(null);
   if (storesRef.current == null) {
+    const dataPackage = createDataPackageStore();
     storesRef.current = {
-      conversation: createConversationStore(),
-      dashboard: createDashboardStore(),
-      dataPackage: createDataPackageStore(),
-      dataFilters: createDataFiltersStore(),
-      memoryBank: createMemoryBankStore(),
+      dataPackage,
       global: createGlobalStore(readOnly, fontScale, refitOnReadOnlyChange),
+      // A closed tab's selections go with it; the main tab keeps the default
+      // scope, which a reset only empties.
+      tabs: createTabsStore(dataPackage, (tabId) => {
+        void (tabId === MAIN_TAB_ID
+          ? clearAllSelections(tabScope(tabId))
+          : disposeSelectionScope(tabScope(tabId)));
+      }),
     };
     // Register synchronously so the (outer) ErrorBoundary can capture the
     // current session even if the very first child render throws — a
     // useEffect would run too late in that case.
-    registerSnapshotSource({
-      conversation: storesRef.current.conversation,
-      dashboard: storesRef.current.dashboard,
-      dataFilters: storesRef.current.dataFilters,
-      memoryBank: storesRef.current.memoryBank,
-    });
+    registerSnapshotSource(storesRef.current.tabs);
   }
-  const globalStore = storesRef.current.global;
+  const shared = storesRef.current;
+  const globalStore = shared.global;
+  // Outside any tab's own provider, the stores are the active tab's.
+  const activeTab = useStore(shared.tabs, (s) => s.getActiveTab());
+  const value = useMemo(() => storesFor(shared, activeTab), [shared, activeTab]);
   useEffect(() => {
     globalStore.setState({ hostFontScale: fontScale });
   }, [globalStore, fontScale]);
@@ -101,7 +117,18 @@ export function UDIChatProvider({
       refitOnReadOnlyChange,
     });
   }, [globalStore, readOnly, refitOnReadOnlyChange]);
-  return <UDIChatContext.Provider value={storesRef.current}>{children}</UDIChatContext.Provider>;
+  return <UDIChatContext.Provider value={value}>{children}</UDIChatContext.Provider>;
+}
+
+/**
+ * Scopes its children to one tab's session stores, for a tab rendered while
+ * another is active (a mounted, hidden dashboard).
+ */
+export function TabStoresProvider({ tabId, children }: { tabId: string; children: ReactNode }) {
+  const parent = useStores();
+  const tab = useStore(parent.tabs, (s) => s.getTab(tabId));
+  const value = useMemo(() => (tab ? storesFor(parent, tab) : parent), [parent, tab]);
+  return <UDIChatContext.Provider value={value}>{children}</UDIChatContext.Provider>;
 }
 
 function useStores() {
@@ -156,6 +183,24 @@ export function useGlobal<T>(selector: (state: GlobalState) => T): T {
 
 export function useGlobalStore(): StoreApi<GlobalState> {
   return useStores().global;
+}
+
+export function useTabs<T>(selector: (state: TabsState) => T): T {
+  return useStore(useStores().tabs, selector);
+}
+
+export function useTabsStore(): StoreApi<TabsState> {
+  return useStores().tabs;
+}
+
+/** The id of the tab these stores belong to. */
+export function useTabId(): string {
+  return useStores().tabId;
+}
+
+/** The toolkit selection scope of this tab's charts and queries. */
+export function useTabScope(): string {
+  return tabScope(useStores().tabId);
 }
 
 // ---------------------------------------------------------------------------

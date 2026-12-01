@@ -8,6 +8,7 @@ import {
   useDataFiltersStore,
   useDataPackage,
   useDataPackageStore,
+  useTabScope,
 } from '@/app/UDIChatContext';
 import { joinDataPath } from '@/features/data-package';
 import { withLinkedSelections } from '../utils/linkedSelections';
@@ -36,6 +37,7 @@ export function usePresentFieldValues(
   fields: string[],
   filterKey: string,
 ): PresentValues {
+  const scope = useTabScope();
   const dashboardStore = useDashboardStore();
   const dataFiltersStore = useDataFiltersStore();
   const dataPackageStore = useDataPackageStore();
@@ -114,7 +116,7 @@ export function usePresentFieldValues(
     // Debounced like the cohort query, so a brush drag runs one query.
     const timer = setTimeout(() => {
       for (const { field, spec, measure } of queries) {
-        queryData(spec, selections, { displayDataOnly: true })
+        queryData(spec, selections, { displayDataOnly: true, scope })
           .then((result) => {
             if (stale) return;
             const rows = result?.displayData as Record<string, unknown>[] | undefined;
@@ -139,7 +141,7 @@ export function usePresentFieldValues(
       stale = true;
       clearTimeout(timer);
     };
-  }, [queries, entity, dataFiltersStore, dataPackageStore]);
+  }, [queries, entity, dataFiltersStore, dataPackageStore, scope]);
 
   // An answer counts only while its field still has a query: once nothing
   // narrows a field, it goes back to the whole domain at once.
