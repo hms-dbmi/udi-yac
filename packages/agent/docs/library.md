@@ -25,6 +25,11 @@ result = orch.run(
 # result.orchestrator_choice — "render-visualization", "both", "explain", etc.
 ```
 
+`run()` also takes `filters` (the client's active filters), `issue_reporting`,
+`plugin_tools` (validated `udiagent.models.PluginTool` views a host's plugins
+add, returned unexecuted with `meta.plugin`) and `tabs` (offer `OpenTab`). See
+[How the agent works](architecture.md#plugin-views).
+
 ## One agent, any schema
 
 `data_schema` / `data_domains` are **per request** — a single long-lived
