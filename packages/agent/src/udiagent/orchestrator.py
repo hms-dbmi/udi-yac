@@ -51,9 +51,12 @@ from udiagent.tools import (
 from udiagent.plugins import (
     MAX_PLUGIN_ATTEMPTS,
     PLUGIN_RETRY_CLOSING,
+    SPLIT_BY,
     model_tool,
+    normalize_split_by,
     plugin_failure_args,
     validate_arguments,
+    validate_split_by,
 )
 from udiagent.vis_generate import _latest_user_text, _parse_request_schema, _retry_turns
 
@@ -810,6 +813,7 @@ class Orchestrator:
         counts are logged: the arguments can hold patient values.
         """
         args = tool_args
+        schema = _parse_request_schema(data_schema) if tool.split else None
         rejected = []
         for attempt in range(MAX_PLUGIN_ATTEMPTS):
             if attempt:
@@ -827,13 +831,18 @@ class Orchestrator:
                 usage.add("plugin", getattr(resp, "usage", None))
                 calls = resp.choices[0].message.tool_calls or []
                 args = _tool_args(calls[0]) if calls else None
-            errors = (
-                ["No arguments came back."]
-                if args is None
-                else validate_arguments(tool, args)
-            )
+            if args is None:
+                errors = ["No arguments came back."]
+            else:
+                errors = validate_arguments(tool, args)
+                if schema is not None and SPLIT_BY in args:
+                    errors += validate_split_by(args[SPLIT_BY], schema, data_domains)
             if not errors:
-                return {"name": tool.name, "arguments": args, "meta": {"plugin": True}}
+                return {
+                    "name": tool.name,
+                    "arguments": normalize_split_by(args),
+                    "meta": {"plugin": True},
+                }
             logger.warning(
                 "plugin %s attempt=%d rejected (%d error(s))",
                 tool.name,
