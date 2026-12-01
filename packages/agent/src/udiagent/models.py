@@ -5,9 +5,63 @@ its own web framework validates requests exactly as the reference server does
 (see `udiagent.api`).
 """
 
-from typing import Literal
+import json
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from udiagent.plugins import (
+    MAX_DESCRIPTION_CHARS,
+    MAX_PLUGIN_TOOLS,
+    MAX_PLUGIN_TOOLS_CHARS,
+    RESERVED_TOOL_NAMES,
+    TOOL_NAME_PATTERN,
+    check_parameters_schema,
+)
+
+
+class PluginTool(BaseModel):
+    """A view a host plugin adds to the chat, declared by the client."""
+
+    name: str = Field(
+        description="The tool name the model calls, unique and not a built-in tool's "
+        "name (compared case-insensitively). Letters, digits, `_` and `-`; starts "
+        "with a letter; at most 64 characters."
+    )
+    description: str = Field(
+        min_length=1,
+        max_length=MAX_DESCRIPTION_CHARS,
+        description="What the view shows, for the model. Treated as trusted text, "
+        "like code: hosts should vet the plugins they install.",
+    )
+    parameters: dict[str, Any] = Field(
+        description="JSON Schema (draft 2020-12) for the arguments, with "
+        '`"type": "object"`. No `$id`, `pattern`, `patternProperties` or remote '
+        "`$ref`; may not declare `split_by`."
+    )
+    split: bool = Field(
+        default=False,
+        description="The view compares cohorts: the agent adds the standard "
+        "`split_by` argument (`{entity, field, grouping?}`), and the client turns "
+        "it into one cohort per group.",
+    )
+
+    @field_validator("name")
+    @classmethod
+    def _check_name(cls, name: str) -> str:
+        if not TOOL_NAME_PATTERN.match(name):
+            raise ValueError(
+                "must start with a letter and use only letters, digits, '_' and "
+                "'-' (at most 64 characters)"
+            )
+        if name.casefold() in RESERVED_TOOL_NAMES:
+            raise ValueError(f"{name!r} is a built-in tool's name")
+        return name
+
+    @field_validator("parameters")
+    @classmethod
+    def _check_parameters(cls, parameters: dict[str, Any]) -> dict[str, Any]:
+        return check_parameters_schema(parameters)
 
 
 class YACCompletionRequest(BaseModel):
@@ -48,6 +102,29 @@ class YACCompletionRequest(BaseModel):
         description="The client can send issue reports, so the agent may offer "
         "one. Honored only when the server records them (LangFuse configured).",
     )
+    pluginTools: list[PluginTool] = Field(
+        default=[],
+        max_length=MAX_PLUGIN_TOOLS,
+        description="Views the host's plugins add, offered to the model next to "
+        "the built-in tools. A call to one comes back unexecuted, with "
+        "`meta.plugin: true`, for the client to render.",
+    )
+
+    @model_validator(mode="after")
+    def _check_plugin_tools(self) -> "YACCompletionRequest":
+        seen: set[str] = set()
+        for tool in self.pluginTools:
+            key = tool.name.casefold()
+            if key in seen:
+                raise ValueError(f"pluginTools: {tool.name!r} is declared twice")
+            seen.add(key)
+        size = len(json.dumps([t.model_dump() for t in self.pluginTools]))
+        if size > MAX_PLUGIN_TOOLS_CHARS:
+            raise ValueError(
+                f"pluginTools: {size} characters serialized, more than the "
+                f"{MAX_PLUGIN_TOOLS_CHARS} allowed"
+            )
+        return self
 
 
 class YACIssueReportRequest(BaseModel):
