@@ -25,6 +25,7 @@ import {
   useDataPackageStore,
   useGlobalStore,
   useTracker,
+  useTabScope,
 } from '@/app/UDIChatContext';
 import { cn } from '@/lib/utils';
 import { useToolkitSelections } from '@/features/dashboard';
@@ -249,6 +250,7 @@ function FieldList({ rows, query, entity }: { rows: FieldRow[]; query: string; e
  * survive the currently active filters.
  */
 export function EntityOverview({ entity }: EntityOverviewProps) {
+  const scope = useTabScope();
   const globalStore = useGlobalStore();
   const dashboardStore = useDashboardStore();
   const dataFiltersStore = useDataFiltersStore();
@@ -577,6 +579,7 @@ export function EntityOverview({ entity }: EntityOverviewProps) {
                   className="udi:block udi:h-full udi:w-full"
                   spec={tableSpec}
                   selections={toolkitSelections}
+                  scope={scope}
                   sourceResolver={sourceResolver}
                   palette={palette}
                   fillContainer

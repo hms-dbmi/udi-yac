@@ -48,6 +48,7 @@ import {
   useDataFiltersStore,
   useGlobal,
   useTracker,
+  useTabScope,
 } from '@/app/UDIChatContext';
 import { VizTweakComponent } from './VizTweakComponent';
 import { EditableCardTitle } from './EditableCardTitle';
@@ -91,6 +92,7 @@ interface DashboardCardProps {
 }
 
 export function DashboardCard({ vizKey, viz, selections }: DashboardCardProps) {
+  const scope = useTabScope();
   const dashboardStore = useDashboardStore();
   const dataFiltersStore = useDataFiltersStore();
   const conversationStore = useConversationStore();
@@ -625,6 +627,7 @@ export function DashboardCard({ vizKey, viz, selections }: DashboardCardProps) {
           key={isTableView ? `table-${specKey}` : specKey}
           spec={isTableView ? tableSpec : plainSpec}
           selections={externalSelections}
+          scope={scope}
           onSelectionChange={handleSelectionChange}
           onRenderError={handleRenderError}
           sourceResolver={sourceResolver}

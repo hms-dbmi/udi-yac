@@ -3,6 +3,7 @@ import type { ConversationState } from '@/features/chat';
 import type { DashboardState } from '../stores/dashboardStore';
 import type { DataFiltersState } from '../stores/dataFiltersStore';
 import type { MemoryBankState } from '../stores/memoryBankStore';
+import type { TabsState } from '../stores/tabsStore';
 import type { SessionExport } from './dashboardSerialization';
 
 interface SessionTargetStores {
@@ -66,4 +67,29 @@ export function applySessionExport(
     cubeMeasureFields,
     stores.memoryBank,
   );
+}
+
+/**
+ * Replace every tab with an export's: the top level becomes the first tab, each
+ * of `session.tabs` a tab of its own, and `activeTab` is reopened. An export
+ * without tabs leaves one tab, exactly as before tabs existed.
+ */
+export function applyTabbedSessionExport(
+  session: SessionExport,
+  tabs: StoreApi<TabsState>,
+  sourceFields: Record<string, string[]> | null,
+  cubeMeasureFields?: Record<string, string[]> | null,
+): void {
+  const state = tabs.getState();
+  state.resetTabs();
+  const first = tabs.getState().getActiveTab();
+  applySessionExport(session, first, sourceFields, cubeMeasureFields);
+  if (session.tabName) state.renameTab(first.id, session.tabName);
+  const ids = [first.id];
+  for (const tab of session.tabs ?? []) {
+    const id = tabs.getState().addTab({ name: tab.tabName });
+    applySessionExport(tab, tabs.getState().getTab(id)!, sourceFields, cubeMeasureFields);
+    ids.push(id);
+  }
+  tabs.getState().setActiveTab(ids[session.activeTab ?? 0] ?? first.id);
 }

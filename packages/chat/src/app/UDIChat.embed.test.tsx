@@ -575,7 +575,7 @@ describe('UDIChat — cohort', () => {
       { groupby: ['sex'] },
       { rollup: { n: { op: 'count' } } },
     ]);
-    expect(options).toEqual({ displayDataOnly: true });
+    expect(options).toEqual({ displayDataOnly: true, scope: '' });
 
     rerender(<UDIChat {...props} onCohortChange={onCohortChange} />);
     await new Promise((r) => setTimeout(r, 400));

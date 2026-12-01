@@ -7,6 +7,7 @@ import {
   useDashboardStore,
   useMemoryBankStore,
   useDataFiltersStore,
+  useTabScope,
 } from '@/app/UDIChatContext';
 
 export function ConversationList() {
@@ -14,14 +15,15 @@ export function ConversationList() {
   const dashboardStore = useDashboardStore();
   const memoryBankStore = useMemoryBankStore();
   const dataFiltersStore = useDataFiltersStore();
+  const scope = useTabScope();
 
   const handleNew = useCallback(() => {
     conversationStore.getState().newConversation();
     dashboardStore.getState().clearAllVisualizations();
-    void clearAllSelections();
+    void clearAllSelections(scope);
     memoryBankStore.getState().clearMemoryBank();
     dataFiltersStore.getState().resetFilters();
-  }, [conversationStore, dashboardStore, memoryBankStore, dataFiltersStore]);
+  }, [conversationStore, dashboardStore, memoryBankStore, dataFiltersStore, scope]);
 
   return (
     <div className="udi:flex udi:flex-col udi:h-full">

@@ -8,21 +8,19 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {
-  useConversationStore,
-  useDashboardStore,
-  useDataFiltersStore,
   useDataPackage,
   useGlobalStore,
   useIssueReporting,
-  useMemoryBankStore,
   useSavedSessionsKey,
+  useTabsStore,
   useTracker,
 } from '@/app/UDIChatContext';
-import { applySessionExport } from '../utils/applySessionExport';
+import { applyTabbedSessionExport } from '../utils/applySessionExport';
+import { MAIN_TAB_NAME } from '../stores/tabsStore';
 import { SavedSessionsDialog } from '../components/SavedSessionsDialog';
 import type { MenuAction } from '../types';
 import {
-  currentSessionExport,
+  currentTabsExport,
   parseSessionExport,
   type SessionExport,
 } from '../utils/dashboardSerialization';
@@ -42,10 +40,7 @@ export function useSessionActions(): {
   reportIssue: MenuAction | null;
   dialogs: ReactNode;
 } {
-  const conversationStore = useConversationStore();
-  const dashboardStore = useDashboardStore();
-  const dataFiltersStore = useDataFiltersStore();
-  const memoryBankStore = useMemoryBankStore();
+  const tabsStore = useTabsStore();
   const sourceFields = useDataPackage((s) => s.sourceFields);
   const cubeMeasureFields = useDataPackage((s) => s.cubeMeasureFields);
   const globalStore = useGlobalStore();
@@ -56,15 +51,11 @@ export function useSessionActions(): {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [savedOpen, setSavedOpen] = useState(false);
 
+  // Every tab: a session export is the whole workspace, and importing one
+  // replaces it.
   const snapshotSession = useCallback(
-    (): SessionExport =>
-      currentSessionExport(
-        conversationStore.getState(),
-        dashboardStore.getState(),
-        dataFiltersStore.getState(),
-        memoryBankStore,
-      ),
-    [conversationStore, dashboardStore, dataFiltersStore, memoryBankStore],
+    (): SessionExport => currentTabsExport(tabsStore.getState(), MAIN_TAB_NAME),
+    [tabsStore],
   );
 
   const handleExport = useCallback(() => {
@@ -85,17 +76,7 @@ export function useSessionActions(): {
         setErrorMessage(parsed.error);
         return;
       }
-      applySessionExport(
-        parsed.value,
-        {
-          conversation: conversationStore,
-          dashboard: dashboardStore,
-          dataFilters: dataFiltersStore,
-          memoryBank: memoryBankStore,
-        },
-        sourceFields,
-        cubeMeasureFields,
-      );
+      applyTabbedSessionExport(parsed.value, tabsStore, sourceFields, cubeMeasureFields);
       trackEvent('session_imported', {
         source,
         messageCount: parsed.value.conversation.messages.length,
@@ -103,15 +84,7 @@ export function useSessionActions(): {
         itemCount: parsed.value.layout.items.length,
       });
     },
-    [
-      conversationStore,
-      dashboardStore,
-      dataFiltersStore,
-      memoryBankStore,
-      sourceFields,
-      cubeMeasureFields,
-      trackEvent,
-    ],
+    [tabsStore, sourceFields, cubeMeasureFields, trackEvent],
   );
 
   const handlePickFile = useCallback(() => {

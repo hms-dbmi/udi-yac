@@ -6,6 +6,7 @@ import {
   useMemoryBankStore,
   useDataFiltersStore,
   useTracker,
+  useTabScope,
 } from '@/app/UDIChatContext';
 
 /**
@@ -22,7 +23,7 @@ export function useResetHandlers(): { handleReset: () => void } {
   // Stable hook-wrapped callback for clearing the shared Pinia selections.
   // Identity-stable across renders, so it composes cleanly into the
   // handleReset useCallback's deps.
-  const clearAllSelections = useClearAllSelections();
+  const clearAllSelections = useClearAllSelections(useTabScope());
 
   const handleReset = useCallback(() => {
     const conversationLength = conversationStore.getState().messages.length;

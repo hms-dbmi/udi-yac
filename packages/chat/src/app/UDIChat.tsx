@@ -33,7 +33,11 @@ import {
   useMemoryBankStore,
   useGlobal,
   useGlobalStore,
+  useTabs,
+  useTabsStore,
+  useTabScope,
   useTracker,
+  TabStoresProvider,
 } from '@/app/UDIChatContext';
 import { DataOverviewPanel, joinDataPath } from '@/features/data-package';
 import { Button } from '@/components/ui/button';
@@ -48,7 +52,7 @@ import {
 } from '@/features/dashboard';
 import { useLayoutPersistence } from '@/features/dashboard/hooks/useLayoutPersistence';
 import { parseSessionExport } from '@/features/dashboard/utils/dashboardSerialization';
-import { applySessionExport } from '@/features/dashboard/utils/applySessionExport';
+import { applyTabbedSessionExport } from '@/features/dashboard/utils/applySessionExport';
 import type { UDIGrammar, UDIPalette } from 'udi-toolkit/react';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { DashboardPanel } from '@/features/dashboard/components/DashboardPanel';
@@ -91,6 +95,11 @@ function UDIChatInner({
   const dataFiltersStore = useDataFiltersStore();
   const memoryBankStore = useMemoryBankStore();
   const globalStore = useGlobalStore();
+  const tabsStore = useTabsStore();
+  const tabs = useTabs((s) => s.tabs);
+  const activeTabId = useTabs((s) => s.activeTabId);
+  const mountedTabs = useTabs((s) => s.mounted);
+  const scope = useTabScope();
   const debugMode = useGlobal((s) => s.debugMode);
   const overviewOpen = useGlobal((s) => s.overviewOpen);
   const messages = useConversation((s) => s.messages);
@@ -153,26 +162,13 @@ function UDIChatInner({
     if (!parsedInitialSession?.ok) return;
     if (loadingPhase !== 'ready') return;
     seededRef.current = true;
-    applySessionExport(
+    applyTabbedSessionExport(
       parsedInitialSession.value,
-      {
-        conversation: conversationStore,
-        dashboard: dashboardStore,
-        dataFilters: dataFiltersStore,
-        memoryBank: memoryBankStore,
-      },
+      tabsStore,
       dataPackageStore.getState().sourceFields,
       dataPackageStore.getState().cubeMeasureFields,
     );
-  }, [
-    parsedInitialSession,
-    loadingPhase,
-    conversationStore,
-    dashboardStore,
-    dataFiltersStore,
-    dataPackageStore,
-    memoryBankStore,
-  ]);
+  }, [parsedInitialSession, loadingPhase, tabsStore, dataPackageStore]);
   // Until then the dashboard is not empty, only not filled yet.
   const seeding =
     parsedInitialSession?.ok === true && loadingPhase !== 'ready' && loadingPhase !== 'error';
@@ -279,17 +275,25 @@ function UDIChatInner({
   // Host filters in. Held until the package is ready: before then the
   // validators can't place a filter's fields, and its chip would never show.
   // `?? []` so a host that stops passing `filters` deletes the ones it set.
+  // Every tab's, since host filters are the base every tab builds on; each
+  // store applies a given set once, so a new tab picks them up here too.
   useEffect(() => {
     if (loadingPhase !== 'ready') return;
-    dataFiltersStore.getState().applyExternalFilters(filters ?? [], filterMode);
-  }, [filters, filterMode, loadingPhase, dataFiltersStore]);
+    for (const tab of tabs) {
+      tab.dataFilters.getState().applyExternalFilters(filters ?? [], filterMode);
+    }
+  }, [filters, filterMode, loadingPhase, tabs]);
 
   // Every filter in place out, whenever the set or a value changes. Lives here
   // rather than in the filter bar, which isn't always mounted.
   const activeFilters = useActiveFilters();
   const lastReportedFilters = useRef('[]');
+  // A switch reports the new tab's filters (and cohort, below) even when they
+  // match the last tab's: the host hears which tab it is looking at.
+  const reportedTab = useRef(activeTabId);
   useEffect(() => {
     if (!onFiltersChange) return;
+    if (reportedTab.current !== activeTabId) lastReportedFilters.current = '';
     const report: UDIFilter[] = activeFilters.map(({ id, origin, selection }) => ({
       ...selection,
       id: id.startsWith(HOST_FILTER_PREFIX) ? id.slice(HOST_FILTER_PREFIX.length) : id,
@@ -304,7 +308,7 @@ function UDIChatInner({
     } catch (err) {
       console.error('UDIChat: onFiltersChange threw', err);
     }
-  }, [activeFilters, onFiltersChange]);
+  }, [activeFilters, onFiltersChange, activeTabId]);
 
   // Leaving read-only for the first time: the seeded transcript would open the
   // chat on a wall of prompts nobody here typed. Hidden, not dropped — see
@@ -338,6 +342,10 @@ function UDIChatInner({
   const cohortFieldsKey = JSON.stringify(cohort?.fields ?? null);
   const lastReportedCohort = useRef<string | undefined>(undefined);
   useEffect(() => {
+    if (reportedTab.current !== activeTabId) {
+      reportedTab.current = activeTabId;
+      lastReportedCohort.current = undefined;
+    }
     if (!hasOnCohortChange || !cohortEntity || loadingPhase !== 'ready') return;
     const report = (value: UDICohort | null) => {
       const json = JSON.stringify(value);
@@ -388,7 +396,7 @@ function UDIChatInner({
           dataFiltersStore.getState().filterScopes,
         ),
         // Explicit: left out, it runs the unfiltered pass as well.
-        { displayDataOnly: true },
+        { displayDataOnly: true, scope },
       )
         .then((result) => {
           if (stale || !result) return;
@@ -416,6 +424,8 @@ function UDIChatInner({
     dashboardStore,
     dataFiltersStore,
     dataPackageStore,
+    activeTabId,
+    scope,
   ]);
 
   const exitReadOnly = () => {
@@ -520,7 +530,27 @@ function UDIChatInner({
         </div>
       )}
       <div className="udi:relative udi:flex-1 udi:min-w-0 udi:overflow-hidden">
-        <DashboardPanel seeding={seeding} />
+        {/* The recently used tabs stay mounted, hidden, so switching back keeps
+            each chart's and plugin's on-screen state; older tabs unmount and
+            keep only their session. Each reads its own tab's stores, and its
+            charts their own selection scope. */}
+        {tabs
+          .filter((t) => mountedTabs.includes(t.id))
+          .map((t) => (
+            <div
+              key={t.id}
+              className="udi:absolute udi:inset-0"
+              // Hidden, not display:none: a hidden tab keeps its size, so its
+              // grid's auto column count and its charts' widths never measure
+              // 0px and repack. `inert` takes it out of focus and the a11y tree.
+              style={t.id === activeTabId ? undefined : { visibility: 'hidden' }}
+              inert={t.id !== activeTabId}
+            >
+              <TabStoresProvider tabId={t.id}>
+                <DashboardPanel seeding={seeding} />
+              </TabStoresProvider>
+            </div>
+          ))}
         {readOnly && !readOnlyLocked && <ExploreDataButton onClick={exitReadOnly} />}
       </div>
       {issueReporting && <IssueReportDialog />}

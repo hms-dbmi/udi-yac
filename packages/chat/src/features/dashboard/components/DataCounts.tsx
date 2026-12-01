@@ -11,6 +11,7 @@ import {
   useDataPackageStore,
   useEntityIcons,
   useGlobalStore,
+  useTabScope,
 } from '@/app/UDIChatContext';
 import { buildCubeCountTransformation } from '../utils/cubeFilters';
 import { useToolkitSelections } from '../hooks/useToolkitSelections';
@@ -32,6 +33,7 @@ interface EntityChip {
 /** @param compact One line per chip ("501 donors") instead of the count over
  *  its label, for a header too narrow for the full chips. */
 export function DataCounts({ compact = false }: { compact?: boolean }) {
+  const scope = useTabScope();
   const dataPackage = useDataPackage((s) => s.dataPackage);
   const entityNames = useDataPackage((s) => s.entityNames);
   const loadingPhase = useDataPackage((s) => s.loadingPhase);
@@ -206,6 +208,7 @@ export function DataCounts({ compact = false }: { compact?: boolean }) {
   // straight into the dashboard's stores without re-rendering DataCounts.
   useQueryData(countSpecs, {
     selections: toolkitSelections,
+    scope,
     enabled: domainsReady,
     // displayDataOnly auto-defaults to true (count specs end with rollup).
     onResult: (entityName, result) => {
@@ -237,6 +240,7 @@ export function DataCounts({ compact = false }: { compact?: boolean }) {
 
   useQueryData(exportSpecs, {
     selections: toolkitSelections,
+    scope,
     enabled: domainsReady,
     // Export specs have no rollup, so opt in explicitly — we only read
     // displayData; the unfiltered allData pass would be wasted work.
