@@ -5,7 +5,13 @@ import type { CohortStats } from '../story/cohort';
 import { fromDx, human, type Track } from '../story/states';
 import type { CourseBand } from '../story/courses';
 import { COURSE_KIND_LABEL } from '../story/courses';
-import { rendererLabel, slotsForCourse, slotsForEvent, summarize, type ViewSlot } from '../story/views';
+import {
+  rendererLabel,
+  slotsForCourse,
+  slotsForEvent,
+  summarize,
+  type ViewSlot,
+} from '../story/views';
 import { RoughStrip } from './RoughStrip';
 import type { Selection } from '../selection';
 
@@ -22,8 +28,8 @@ export function Inspector({ story, track, bands, cohort, selection }: Props) {
     return (
       <div className="panel empty">
         <p>
-          click a node on the rail to open the moment; 
-          click on a course band above it to ask how long that stretch ran compared with everyone else
+          click a node on the rail to open the moment; click on a course band above it to ask how
+          long that stretch ran compared with everyone else
         </p>
       </div>
     );
@@ -39,7 +45,15 @@ export function Inspector({ story, track, bands, cohort, selection }: Props) {
   return <EventPanel event={event} track={track} cohort={cohort} />;
 }
 
-function EventPanel({ event, track, cohort }: { event: ClinicalEvent; track: Track; cohort: CohortStats }) {
+function EventPanel({
+  event,
+  track,
+  cohort,
+}: {
+  event: ClinicalEvent;
+  track: Track;
+  cohort: CohortStats;
+}) {
   const slots = slotsForEvent(event, track.anchorDay, cohort);
   const fields = Object.entries(event.context).filter(([, v]) => v != null && v !== '');
 
@@ -64,9 +78,7 @@ function EventPanel({ event, track, cohort }: { event: ClinicalEvent; track: Tra
       </div>
 
       {event.time.kind === 'interval' && (
-        <p className="note">
-          bar spans the recorded protocol window from start to stop
-        </p>
+        <p className="note">bar spans the recorded protocol window from start to stop</p>
       )}
 
       {fields.length > 0 && (
@@ -126,7 +138,8 @@ function CoursePanel({
       </div>
 
       <p className="note">
-        Opened by {index ? <strong>{index.label}</strong> : 'an index event'} on day {Math.round(band.startDay)}{' '}
+        Opened by {index ? <strong>{index.label}</strong> : 'an index event'} on day{' '}
+        {Math.round(band.startDay)}{' '}
         {band.openEnd
           ? '— and still open at the last thing the record knows.'
           : '— and closed by the next index event. Both edges are abstracted dates; nothing here is inferred.'}
@@ -195,7 +208,9 @@ function Slot({ slot }: { slot: ViewSlot }) {
     <div className={`slot ${slot.ready ? 'ready' : 'blocked'}`}>
       <div className="slot-top">
         <span className="renderer">{rendererLabel(slot.renderer)}</span>
-        <span className="stamp">{slot.ready ? 'data here, renderer not wired' : 'no data yet'}</span>
+        <span className="stamp">
+          {slot.ready ? 'data here, renderer not wired' : 'no data yet'}
+        </span>
       </div>
       <div className="slot-title">{slot.title}</div>
       <div className="slot-receives">{slot.receives}</div>
@@ -224,7 +239,8 @@ function Provenance({ event }: { event: ClinicalEvent }) {
         <span className="mono">
           {event.source.table} row {event.source.rowIndex}
         </span>
-        {event.source.organization ? ` · ${event.source.organization}` : ''} · id <span className="mono">{event.id}</span>
+        {event.source.organization ? ` · ${event.source.organization}` : ''} · id{' '}
+        <span className="mono">{event.id}</span>
       </div>
       {open && (
         <pre className="json">

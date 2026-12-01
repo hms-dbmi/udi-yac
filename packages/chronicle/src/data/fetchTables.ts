@@ -1,6 +1,9 @@
 import { TABLE_FILES, parseTables, type PcxBundle } from '../core';
 
-export async function fetchTables(base: string = import.meta.env.BASE_URL): Promise<PcxBundle> {
+// Dev harness: `pnpm sync-data` copies repo-root sample-data/ into public/data.
+export async function fetchTables(
+  base: string = `${import.meta.env.BASE_URL}data/pcx/`,
+): Promise<PcxBundle> {
   const entries = await Promise.all(
     TABLE_FILES.map(async (file) => {
       try {
