@@ -40,8 +40,8 @@ export function useDataPackageStatus(): DataPackageStatus {
  * callers can `await` it in reset handlers. Identity-stable across renders
  * — safe to depend on in effects.
  */
-export function useClearAllSelections(): () => Promise<void> {
-  return React.useCallback(() => clearAllSelections(), []);
+export function useClearAllSelections(scope = ''): () => Promise<void> {
+  return React.useCallback(() => clearAllSelections(scope), [scope]);
 }
 
 /**
@@ -50,7 +50,7 @@ export function useClearAllSelections(): () => Promise<void> {
  * 60 Hz brush tick during a drag — the underlying store coalesces). Starts
  * out empty during the initial async load of ce-entry, then fills in.
  */
-export function useSelections(): DataSelections {
+export function useSelections(scope = ''): DataSelections {
   const [snapshot, setSnapshot] = React.useState<DataSelections>({});
 
   React.useEffect(() => {
@@ -58,7 +58,7 @@ export function useSelections(): DataSelections {
     let unsub: (() => void) | null = null;
 
     const refresh = async () => {
-      const next = await getDataSelections();
+      const next = await getDataSelections(scope);
       if (cancelled) return;
       // getDataSelections returns a reference-stable snapshot per
       // selectionHash, so React's bail-out on equal state works — this
@@ -69,9 +69,12 @@ export function useSelections(): DataSelections {
     void (async () => {
       await refresh();
       if (cancelled) return;
-      const u = await subscribeToSelections(() => {
-        if (!cancelled) void refresh();
-      });
+      const u = await subscribeToSelections(
+        () => {
+          if (!cancelled) void refresh();
+        },
+        { scope },
+      );
       if (cancelled) {
         u();
         return;
@@ -83,7 +86,7 @@ export function useSelections(): DataSelections {
       cancelled = true;
       unsub?.();
     };
-  }, []);
+  }, [scope]);
 
   return snapshot;
 }
@@ -211,6 +214,7 @@ export function useQueryData(
   // tearing on object-identity churn from inline literals.
   const fingerprint = React.useMemo(() => JSON.stringify(input), [input]);
   const enabled = options?.enabled ?? true;
+  const scope = options?.scope ?? '';
 
   React.useEffect(() => {
     if (!enabled) return;
@@ -303,9 +307,12 @@ export function useQueryData(
     });
 
     void runCycle();
-    void subscribeToSelections(() => {
-      if (!cancelled) void runCycle();
-    }).then((u) => {
+    void subscribeToSelections(
+      () => {
+        if (!cancelled) void runCycle();
+      },
+      { scope },
+    ).then((u) => {
       if (cancelled) u();
       else unsub = u;
     });
@@ -314,7 +321,7 @@ export function useQueryData(
       cancelled = true;
       unsub?.();
     };
-  }, [fingerprint, enabled, inputShapeIsSingle]);
+  }, [fingerprint, enabled, inputShapeIsSingle, scope]);
 
   if (inputShapeIsSingle) {
     return results[''] ?? INITIAL_LOADING_RESULT;
