@@ -73,13 +73,13 @@ export default function App() {
 
   if (error)
     return (
-      <div className="page">
+      <div className="udi-chronicle page">
         <p className="err">{error}</p>
       </div>
     );
   if (!bundle || !story || !track || !cohort)
     return (
-      <div className="page">
+      <div className="udi-chronicle page">
         <p className="loading">reading the PCX tables…</p>
       </div>
     );
@@ -109,7 +109,7 @@ export default function App() {
     .join('  ·  ');
 
   return (
-    <div className="page">
+    <div className="udi-chronicle page">
       <header>
         <h1>Chronicle</h1>
         <span className="tag">sketch</span>
