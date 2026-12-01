@@ -304,7 +304,9 @@ OPEN_TAB_TOOL = {
             "Open a new dashboard tab as a copy of the current one (same filters, "
             "same conversation), and put the rest of this response there. Call "
             "it only when the user asks for a new tab, or wants something side "
-            "by side with what they have. Call it first, at most once."
+            "by side with what they have, at most once. Call it in the SAME "
+            "response as the tools that fill the tab (filters, charts, views): "
+            "on its own it opens an empty tab and nothing else happens."
         ),
         "parameters": {
             "type": "object",
