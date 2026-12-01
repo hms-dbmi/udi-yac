@@ -1,3 +1,4 @@
+import type { UDIPlugin } from '@/types/plugins';
 import type { UDIChatConfig } from '@/app/UDIChatConfig';
 import { parseSessionExport } from '@/features/dashboard/utils/dashboardSerialization';
 
@@ -94,6 +95,8 @@ export function validateConfig(config: UDIChatConfig): void {
     }
   }
 
+  if (config.plugins != null) validatePlugins(config.plugins, errors);
+
   if (config.filters != null) {
     if (!Array.isArray(config.filters)) {
       errors.push('`filters` must be an array of UDIFilter objects when provided.');
@@ -133,4 +136,64 @@ export function validateConfig(config: UDIChatConfig): void {
         'See the README for the full UDIChatConfig reference.',
     );
   }
+}
+
+/** Tool names the chat or agent already use; a plugin may not take one. */
+const BUILT_IN_TOOLS = [
+  'RenderVisualization',
+  'CreateVisualization',
+  'FilterData',
+  'ApplyFilterOperations',
+  'FreeTextExplain',
+  'Rebuff',
+  'ClarifyVariable',
+  'OfferIssueReport',
+  'OpenTab',
+  'GetVisualizationSpec',
+  'ListFieldValues',
+].map((n) => n.toLowerCase());
+const TOOL_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
+
+/** The same rules the agent enforces, caught here with the plugin's name on them. */
+function validatePlugins(plugins: UDIChatConfig['plugins'], errors: string[]): void {
+  if (!Array.isArray(plugins)) {
+    errors.push('`plugins` must be an array of UDIPlugin objects when provided.');
+    return;
+  }
+  const ids = new Set<string>();
+  const tools = new Set<string>();
+  (plugins as readonly UDIPlugin[]).forEach((plugin, i) => {
+    const where = `plugins[${i}]${typeof plugin?.id === 'string' ? ` ("${plugin.id}")` : ''}`;
+    if (typeof plugin?.id !== 'string' || !plugin.id)
+      errors.push(`${where} needs a string \`id\`.`);
+    else if (ids.has(plugin.id)) errors.push(`${where}: the id is used twice.`);
+    else ids.add(plugin.id);
+    if (plugin?.placement !== 'card' && plugin?.placement !== 'tab')
+      errors.push(`${where}.placement must be "card" or "tab".`);
+    if (typeof plugin?.subject !== 'string' || !plugin.subject)
+      errors.push(`${where} needs a \`subject\` entity name.`);
+    if (typeof plugin?.Component !== 'function' && typeof plugin?.Component !== 'object')
+      errors.push(`${where} needs a \`Component\`.`);
+    if (!Array.isArray(plugin?.tools) || plugin.tools.length === 0) {
+      errors.push(`${where} needs at least one tool.`);
+      return;
+    }
+    plugin.tools.forEach((tool, j) => {
+      const at = `${where}.tools[${j}]`;
+      const name = typeof tool?.name === 'string' ? tool.name : '';
+      if (!TOOL_NAME.test(name))
+        errors.push(
+          `${at}.name must start with a letter and use only letters, digits, _ and - (at most 64).`,
+        );
+      else if (BUILT_IN_TOOLS.includes(name.toLowerCase()))
+        errors.push(`${at}: "${name}" is a built-in tool's name.`);
+      else if (tools.has(name.toLowerCase())) errors.push(`${at}: "${name}" is declared twice.`);
+      else tools.add(name.toLowerCase());
+      const params = tool?.parameters as { type?: unknown; properties?: Record<string, unknown> };
+      if (params?.type !== 'object')
+        errors.push(`${at}.parameters must be a JSON Schema with type "object".`);
+      else if (params.properties && 'split_by' in params.properties)
+        errors.push(`${at}.parameters may not declare split_by: set \`split: true\` instead.`);
+    });
+  });
 }
