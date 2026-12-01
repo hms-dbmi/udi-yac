@@ -35,6 +35,7 @@ import { DEFAULT_PALETTE, type UDIPalette } from './Palette';
 import { RECORD_URL_FIELD, recordLink, type RecordUrlFn } from './recordUrl';
 import type { DataSelections, RangeSelection } from './DataSourcesStore';
 import { useDataSourcesStore } from './DataSourcesStore';
+import { useSelectionStore } from './SelectionStore';
 import { getQueryBackend } from './queryBackend';
 import { orderCategories } from './domainCompute';
 import { scaleLinear } from 'd3-scale';
@@ -57,7 +58,7 @@ const slots = useSlots();
 import { storeToRefs } from 'pinia';
 import { debounce } from 'lodash';
 
-const { loading, selectionHash, tablesVersion } = storeToRefs(dataSourcesStore);
+const { loading, tablesVersion } = storeToRefs(dataSourcesStore);
 
 export interface ParserProps {
   spec: UDIGrammar;
@@ -98,6 +99,14 @@ export interface ParserProps {
    * link. A separate prop, like `palette`, because the spec is JSON-cloned.
    */
   recordUrl?: RecordUrlFn | undefined;
+  /**
+   * The selection scope this chart reads its filters from and writes its
+   * brushes to (see `useSelectionStore`). Charts in different scopes share the
+   * loaded tables but never each other's selections, so a host can run
+   * several independent dashboards on one page. Read once, when the chart
+   * mounts. Default `''`, the scope every host that never names one shares.
+   */
+  scope?: string | undefined;
 }
 
 // Expose data selections to parent component
@@ -119,6 +128,11 @@ const emit = defineEmits<{
 }>();
 
 const props = defineProps<ParserProps>();
+// A computed, not a constant: a host may set `scope` after the element mounts
+// (React sets custom-element props in a layout effect), and the chart must then
+// follow it to that scope's selections.
+const selectionStore = computed(() => useSelectionStore(props.scope ?? ''));
+const selectionHash = computed(() => selectionStore.value.selectionHash);
 
 // Palette fallback chain: own prop → UDIToolkitProvider's injected palette →
 // undefined (VegaLite/TableComponent fall back to DEFAULT_PALETTE per channel
@@ -187,7 +201,7 @@ async function render() {
   }
   instanceReady.value = true;
   if (props.selections) {
-    dataSourcesStore.bindExternalDataSelections(props.selections);
+    selectionStore.value.bindExternalDataSelections(props.selections);
   }
   buildVisualization();
 }
@@ -217,7 +231,7 @@ watch(
   () => props.selections,
   () => {
     if (props.selections) {
-      dataSourcesStore.bindExternalDataSelections(props.selections);
+      selectionStore.value.bindExternalDataSelections(props.selections);
     }
   },
   { deep: true },
@@ -232,7 +246,7 @@ watch(
 
 watch(selectionHash, () => {
   // console.log('UDI-VIS: SelectionHash changed');
-  const currentDataSelections = dataSourcesStore.dataSelections;
+  const currentDataSelections = selectionStore.value.dataSelections;
   // console.log('emit selection change');
   // console.log(currentDataSelections);
   emit('selectionChange', currentDataSelections);
@@ -293,7 +307,10 @@ function buildVisualization(): void {
         // last: props.selections may include a React-side snapshot of this
         // viz's own brush that lags the store by a render — the store is
         // the source of truth for brush state.
-        selections: { ...props.selections, ...dataSourcesStore.dataSelections },
+        selections: {
+          ...props.selections,
+          ...selectionStore.value.dataSelections,
+        },
         displayDataOnly: !needsAllData(parsedSpec.value),
       })
       .then((result) => {
@@ -718,7 +735,10 @@ async function loadMoreRows(): Promise<void> {
       source: parsedSpec.value.source,
       transformation: parsedSpec.value.transformation,
       // Store last — same precedence rationale as buildVisualization.
-      selections: { ...props.selections, ...dataSourcesStore.dataSelections },
+      selections: {
+        ...props.selections,
+        ...selectionStore.value.dataSelections,
+      },
       offset: transformedData.value?.length ?? 0,
     });
     if (epoch !== remoteQueryEpoch || result == null) return;
@@ -755,7 +775,7 @@ function performDataTransformation(spec: ParsedUDIGrammar) {
     const dataObjects = dataSourcesStore.getDataObject(
       spec.source.map((x) => x.name),
       spec.transformation,
-      { displayDataOnly: !needsAllData(spec) },
+      { displayDataOnly: !needsAllData(spec), scope: props.scope ?? '' },
     );
     // Keep previous data visible while loading/null — avoids "Loading..." flash
     if (dataObjects == null) return;
@@ -1035,7 +1055,7 @@ function convertToVegaSpec(spec: ParsedUDIGrammar): string {
       // an array). Previously this read `layer.select.source` which was
       // always `undefined` at runtime; using the spec's source gives the
       // store a meaningful key for selection bookkeeping.
-      dataSourcesStore.watchDataSelection(
+      selectionStore.value.watchDataSelection(
         spec.source[0]?.name ?? '',
         layer.select.name,
         layer.select.how.type, // TODO: set point if needed
@@ -1328,6 +1348,7 @@ const debugVegaData = ref();
         :signal-field-map="signalFieldMap"
         :point-select="pointSelect"
         :selections="props.selections"
+        :scope="props.scope ?? ''"
         :palette="effectivePalette"
         :font-scale="props.fontScale"
       />

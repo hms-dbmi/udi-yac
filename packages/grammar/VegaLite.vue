@@ -17,12 +17,11 @@ import type {
   DataSelections,
   RangeSelection,
 } from './DataSourcesStore';
-import { useDataSourcesStore } from './DataSourcesStore';
+import { useSelectionStore } from './SelectionStore';
 import { getQueryBackend } from './queryBackend';
 import type { View } from 'vega';
 import type { VisualizationSpec } from 'vega-embed';
 import { changeset } from 'vega';
-const dataSourcesStore = useDataSourcesStore();
 import { isEmpty, debounce } from 'lodash';
 import type { UDIPalette } from './Palette';
 import { DEFAULT_PALETTE, toVegaRange, toVegaRamp } from './Palette';
@@ -85,6 +84,8 @@ interface VegaLiteProps {
   signalFieldMap?: Record<string, Record<string, string>> | undefined;
   pointSelect?: PointSelect | null | undefined;
   selections?: DataSelections | null | undefined;
+  /** The selection scope its brushes and picks are written to (UDIVis's `scope`). */
+  scope?: string | undefined;
   /** Consumer-supplied color palette; falls back to DEFAULT_PALETTE per channel. */
   palette?: UDIPalette | undefined;
   /** Multiplier on every chart text size (1 = Vega's defaults). */
@@ -92,6 +93,8 @@ interface VegaLiteProps {
 }
 
 const props = defineProps<VegaLiteProps>();
+// Follows `scope` if the host changes it after mount (see UDIVis.vue).
+const selectionStore = computed(() => useSelectionStore(props.scope ?? ''));
 
 // Build the vega-embed `config` object from the palette prop, falling back to
 // DEFAULT_PALETTE per channel. A spec-level per-encoding `range` still wins —
@@ -540,7 +543,7 @@ function initVegaChart() {
             return;
           }
           if (!datum) {
-            dataSourcesStore.clearDataSelection(point.name);
+            selectionStore.value.clearDataSelection(point.name);
           } else {
             // Coerce the (unknown) datum field values to string — that's
             // what `PointSelection` is declared as in DataSourcesStore.
@@ -551,7 +554,10 @@ function initVegaChart() {
             for (const f of fields) {
               pointSelection[f] = [String(datum[f])];
             }
-            dataSourcesStore.updateDataSelection(point.name, pointSelection);
+            selectionStore.value.updateDataSelection(
+              point.name,
+              pointSelection,
+            );
           }
         });
       }
@@ -650,7 +656,7 @@ function startPickGesture(mode: PickMode): void {
   rangeAnchor = null;
   rangeAnchorField = null;
   const current =
-    dataSourcesStore.dataSelections[props.pointSelect.name]?.selection;
+    selectionStore.value.dataSelections[props.pointSelect.name]?.selection;
   pendingPicks = current
     ? (JSON.parse(JSON.stringify(current)) as Record<string, string[]>)
     : null;
@@ -667,9 +673,9 @@ function endPickGesture(): void {
   if (unchanged) {
     // Shift was held and released without a click.
   } else if (pendingPicks) {
-    dataSourcesStore.updateDataSelection(name, pendingPicks);
+    selectionStore.value.updateDataSelection(name, pendingPicks);
   } else {
-    dataSourcesStore.clearDataSelection(name);
+    selectionStore.value.clearDataSelection(name);
   }
   pendingPicks = null;
   applyPickSignal();
@@ -783,7 +789,7 @@ function commitRemoteSelections(event?: Event): void {
   // A release also ends a drag (see onChartPointerDown).
   onChartPointerUp(event);
   for (const [key, selection] of pendingRemoteCommits) {
-    dataSourcesStore.updateDataSelection(key, selection);
+    selectionStore.value.updateDataSelection(key, selection);
   }
   pendingRemoteCommits.clear();
 }
@@ -794,7 +800,7 @@ function routeSelectionUpdate(
   if (getQueryBackend().kind === 'remote') {
     pendingRemoteCommits.set(signalKey, selection);
   } else {
-    dataSourcesStore.updateDataSelection(signalKey, selection);
+    selectionStore.value.updateDataSelection(signalKey, selection);
   }
 }
 

@@ -63,6 +63,7 @@ export {
   subscribeToSelections,
   clearAllSelections,
   getDataSelections,
+  disposeSelectionScope,
 } from './selections';
 export type {
   DataFieldDomain,
