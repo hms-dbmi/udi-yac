@@ -21,6 +21,7 @@ three risks a plain string never had:
 - **Recursion.** Nesting is capped at :data:`MAX_SCHEMA_DEPTH`.
 """
 
+import copy
 import re
 from typing import TYPE_CHECKING, Any
 
@@ -29,6 +30,16 @@ from jsonschema.exceptions import SchemaError
 from referencing import Registry
 from referencing.exceptions import Unresolvable
 
+from udiagent.filters import _value_lists
+from udiagent.stratify import (
+    GROUPING_SCHEMA,
+    MAX_GROUPS,
+    GroupingError,
+    _nominal_groups,
+    grouping_kind,
+    parse_grouping,
+    validate_grouping,
+)
 from udiagent.tools import INTERNAL_ORCHESTRATOR_TOOLS, ORCHESTRATOR_TOOLS
 
 if TYPE_CHECKING:
@@ -137,18 +148,45 @@ PLUGIN_RETRY_CLOSING = (
 _MAX_ARGUMENT_ERRORS = 5
 
 
+#: The host-standard argument a ``split: true`` view takes. The client turns it
+#: into one cohort per value (or per group of `grouping`) before rendering, so
+#: plugins never implement splitting themselves. Same grouping shape, and the
+#: same at-most-10 rule, as stratified charts (`udiagent.stratify`).
+SPLIT_BY = "split_by"
+SPLIT_BY_SCHEMA = {
+    "type": "object",
+    "description": (
+        "OPTIONAL. Compare cohorts: one per value of this column, or one per "
+        "group in `grouping`. Omit to show everyone the current filters keep "
+        "as one cohort."
+    ),
+    "properties": {
+        "entity": {"type": "string", "description": "The table holding the column."},
+        "field": {"type": "string", "description": "The column to split by."},
+        "grouping": GROUPING_SCHEMA,
+    },
+    "required": ["entity", "field"],
+    "additionalProperties": False,
+}
+
+
 def model_tool(tool: "PluginTool") -> dict:
     """The OpenAI function definition offered to the model.
 
     Built field by field rather than passed through, so no other key the
-    client sends (``strict``, say) reaches the model call.
+    client sends (``strict``, say) reaches the model call. A ``split`` view
+    gets the optional ``split_by`` argument added; it is never required.
     """
+    parameters = tool.parameters
+    if tool.split:
+        parameters = copy.deepcopy(parameters)
+        parameters.setdefault("properties", {})[SPLIT_BY] = SPLIT_BY_SCHEMA
     return {
         "type": "function",
         "function": {
             "name": tool.name,
             "description": tool.description,
-            "parameters": tool.parameters,
+            "parameters": parameters,
         },
     }
 
@@ -159,12 +197,19 @@ def validate_arguments(tool: "PluginTool", args: dict) -> list[str]:
     The validator gets an empty registry: a remote reference the boundary
     somehow missed fails to resolve instead of being fetched.
     """
+    errors = []
+    if SPLIT_BY in args and not getattr(tool, "split", False):
+        errors.append(f"{SPLIT_BY}: this view takes no {SPLIT_BY}")
+    # `split_by` is the host's argument, checked by `validate_split_by`; the
+    # plugin's own schema (often additionalProperties: false) never sees it.
+    declared = {k: v for k, v in args.items() if k != SPLIT_BY}
     validator = Draft202012Validator(tool.parameters, registry=Registry())
     try:
-        found = sorted(validator.iter_errors(args), key=lambda e: list(map(str, e.path)))
+        found = sorted(
+            validator.iter_errors(declared), key=lambda e: list(map(str, e.path))
+        )
     except Unresolvable as exc:
         return [f"the view's schema has a reference that does not resolve: {exc}"[:300]]
-    errors = []
     for error in found[:_MAX_ARGUMENT_ERRORS]:
         where = ".".join(map(str, error.path)) or "arguments"
         errors.append(f"{where}: {error.message}"[:300])
@@ -177,3 +222,79 @@ def plugin_failure_args(tool: "PluginTool", errors: list[str]) -> dict:
     lines += [f"• {e}" for e in errors]
     lines.append("Try asking again, naming what you want the view to show.")
     return {"response_type": "general", "text": lines, "has_structured_elements": False}
+
+
+def validate_split_by(split_by: Any, schema: dict, data_domains: Any) -> list[str]:
+    """Why a ``split_by`` argument cannot be resolved into cohorts; empty if it can.
+
+    ``schema`` is the parsed request schema (``vis_generate._parse_request_schema``).
+    An empty one skips the checks, as the filter step does: nothing to check
+    against is not an error.
+    """
+    if not isinstance(split_by, dict):
+        return [f"{SPLIT_BY} must be an object with 'entity' and 'field'"]
+    entities = schema.get("entities") or {}
+    if not entities:
+        return []
+    entity, field = split_by.get("entity"), split_by.get("field")
+    if entity not in entities:
+        return [f"{SPLIT_BY}.entity: no table {entity!r}. Tables: {', '.join(entities)}"]
+    fields = entities[entity].get("fields") or {}
+    if field not in fields:
+        names = list(fields)
+        listed = ", ".join(names[:40]) + ("…" if len(names) > 40 else "")
+        return [f"{SPLIT_BY}.field: no column {field!r} on {entity!r}. Columns: {listed}"]
+
+    try:
+        grouping = parse_grouping(split_by.get("grouping"))
+    except GroupingError as exc:
+        return [f"{SPLIT_BY}.grouping: {exc}"]
+    field_type = fields[field].get("type")
+    cardinality = fields[field].get("cardinality")
+    if grouping is None:
+        if field_type == "quantitative":
+            return [
+                f"{SPLIT_BY}: {field!r} is a number, so it has no categories to split "
+                'by. Add a quantitative grouping with cut points, e.g. {"type": '
+                '"quantitative", "cuts": [5]}.'
+            ]
+        if isinstance(cardinality, int) and cardinality > MAX_GROUPS:
+            return [
+                f"{SPLIT_BY}: {field!r} has {cardinality} values, more than the "
+                f"{MAX_GROUPS} cohorts allowed. Add a nominal grouping that combines "
+                "them into named groups."
+            ]
+        return []
+
+    errors = [f"{SPLIT_BY}.grouping: {e}" for e in validate_grouping(grouping, field_type)]
+    if errors or grouping_kind(grouping) != "nominal":
+        return errors
+    known = _value_lists(data_domains).get((entity, field))
+    if known:
+        # Imported here: vis_generate is heavy and imports this module's peers.
+        from udiagent.vis_generate import _missing_value_error
+
+        for _label, values in _nominal_groups(grouping):
+            for value in values:
+                if value not in known:
+                    errors.append(
+                        f"{SPLIT_BY}.grouping: "
+                        + _missing_value_error(
+                            str(value), field, entity, known, "so its group would be empty"
+                        )
+                    )
+    return errors
+
+
+def normalize_split_by(args: dict) -> dict:
+    """``args`` with ``split_by.grouping`` parsed into an object, or dropped if empty.
+
+    The model may send the grouping as a JSON string or as an empty value;
+    the client gets one shape. Call only on arguments that validated.
+    """
+    split_by = args.get(SPLIT_BY)
+    if not isinstance(split_by, dict) or "grouping" not in split_by:
+        return args
+    grouping = parse_grouping(split_by["grouping"])
+    rest = {k: v for k, v in split_by.items() if k != "grouping"}
+    return {**args, SPLIT_BY: rest if grouping is None else {**rest, "grouping": grouping}}
