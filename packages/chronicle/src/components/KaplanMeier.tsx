@@ -191,6 +191,7 @@ export function KaplanMeier({ profiles, focalId, onFocus, onAnchor, onOpenSingle
       anchorDay: p.anchorDays[anchor] as number,
       focal: p.id === focalId,
     }));
+  const rosterKey = rosterIds.join();
   const rosterCurve = useMemo(
     () =>
       kaplanMeier(
@@ -201,7 +202,7 @@ export function KaplanMeier({ profiles, focalId, onFocus, onAnchor, onOpenSingle
         ),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rosterIds.join(), anchor, profiles, endpoint],
+    [rosterKey, anchor, profiles, endpoint],
   );
   const cohortCurve = useMemo(
     () => kaplanMeier(subjectsFor(profiles, anchor, endpoint)),
@@ -246,15 +247,17 @@ export function KaplanMeier({ profiles, focalId, onFocus, onAnchor, onOpenSingle
       ? focalId
       : richestIn(g.members, anchor)) ??
     '';
-  useEffect(() => {
-    if (mode === 'roster') return;
+  // pin each group's default focal when the groups or the anchor change, so a later
+  // focal change elsewhere doesn't move it
+  const [pinnedFor, setPinnedFor] = useState<{ groups: Group[]; anchor: AnchorId } | null>(null);
+  if (mode !== 'roster' && (pinnedFor?.groups !== groups || pinnedFor.anchor !== anchor)) {
+    setPinnedFor({ groups, anchor });
     setGroupFocal((m) => {
       const next = { ...m };
       for (const g of groups) if (!hasAnchor(next[g.key])) next[g.key] = focalFor(g);
       return next;
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, groups, anchor]);
+  }
 
   // ── series to draw
   const series: Series[] =
@@ -317,7 +320,13 @@ export function KaplanMeier({ profiles, focalId, onFocus, onAnchor, onOpenSingle
   const curveHi = Math.max(30, ...drawn.map((s) => s.curve.maxT));
   const xExtent: [number, number] = [lo, Math.max(rowsHi, curveHi)];
   const [xDomain, setXDomain] = useState<[number, number] | null>(null);
-  useEffect(() => setXDomain(null), [mode, anchor, endpoint]);
+  // a new mode, anchor or endpoint starts zoomed out
+  const domainKey = `${mode}|${anchor}|${endpoint}`;
+  const [domainFor, setDomainFor] = useState(domainKey);
+  if (domainFor !== domainKey) {
+    setDomainFor(domainKey);
+    setXDomain(null);
+  }
   // default: fit the rows on screen; the subgroup curves run on past them and are clipped
   const hi0 = mode === 'diagnosis' ? rowsHi : xExtent[1];
   // pre-anchor history can run for years; by default give it at most a quarter of the width (pan/zoom reaches the rest)
@@ -363,6 +372,12 @@ export function KaplanMeier({ profiles, focalId, onFocus, onAnchor, onOpenSingle
     onOpenSingle();
   };
 
+  // memo keys: the series change identity every render, so key on what they draw
+  const tickKey = series
+    .map((s) => s.key + s.curve.n + s.curve.events + [...s.highlight].join())
+    .join('|');
+  const labelKey = series.map((s) => s.key + s.curve.n + s.curve.events).join('|');
+
   // labels for highlighted subjects, nudged apart
   const labels = useMemo(() => {
     const placed: {
@@ -401,13 +416,7 @@ export function KaplanMeier({ profiles, focalId, onFocus, onAnchor, onOpenSingle
     }
     return placed;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    series.map((s) => s.key + s.curve.n + s.curve.events + [...s.highlight].join()).join('|'),
-    width,
-    d0,
-    d1,
-    plotH,
-  ]);
+  }, [tickKey, width, d0, d1, plotH]);
 
   // right-edge labels, nudged apart
   const endLabels = useMemo(() => {
@@ -425,7 +434,7 @@ export function KaplanMeier({ profiles, focalId, onFocus, onAnchor, onOpenSingle
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [series.map((s) => s.key + s.curve.n + s.curve.events).join('|'), d1, mode, endpoint]);
+  }, [labelKey, d1, mode, endpoint]);
 
   useLayoutEffect(() => {
     const layer = layerRef.current;
@@ -537,16 +546,7 @@ export function KaplanMeier({ profiles, focalId, onFocus, onAnchor, onOpenSingle
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    series.map((s) => s.key + s.curve.n + s.curve.events + [...s.highlight].join()).join('|'),
-    width,
-    focalId,
-    mode,
-    p0,
-    p1,
-    plotH,
-    endpoint,
-  ]);
+  }, [tickKey, width, focalId, mode, p0, p1, plotH, endpoint]);
 
   const fmtPct = (s: number) => `${Math.round(s * 100)}%`;
   const byId = new Map(rosterCurve.steps.map((s) => [s.id, s]));

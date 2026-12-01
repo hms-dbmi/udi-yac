@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /**
  * Shared time-axis zoom/pan for the survival plot and the timelines under it.
@@ -29,8 +29,11 @@ interface Opts {
 const DRAG_PX = 4;
 
 export function useTimeZoom({ svgRef, view, setView, extent, plotX0, plotW, minSpan = 30 }: Opts) {
+  // latest values for the listeners, which are attached once
   const live = useRef({ view, setView, extent, plotX0, plotW });
-  live.current = { view, setView, extent, plotX0, plotW };
+  useLayoutEffect(() => {
+    live.current = { view, setView, extent, plotX0, plotW };
+  });
   const pending = useRef<Range | null>(null);
   const frame = useRef(0);
   const dragged = useRef(false);

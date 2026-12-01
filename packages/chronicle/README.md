@@ -1,32 +1,34 @@
-# YAC Chronicle
+# udi-chronicle
 
 A clinical storyline over a normalized event layer: one patient's course of disease drawn on a real time axis, and a cohort of multiple patients aligned on a selected clinical anchor.
 
-Chronicle is the storyline component of [YAC](https://github.com/hms-dbmi/udi-yac), currently extracted as an independent package. (No YAC dependency)
+Chronicle is the storyline component of [YAC](https://github.com/hms-dbmi/udi-yac). It lives in the udi-yac monorepo as `packages/chronicle` and is published to npm as `udi-chronicle`, with no runtime dependency on the rest of YAC.
 
 - **single patient** — every event the child has (disease, surgery, medical
   therapy, radiation, vital status) normalized on one timeline, with derived
   clinical state course bands.
 - **multi patient** — same composition applied across a cohort of children,
   aligned on a selected clinical anchor (birth, diagnosis, first surgery, first progression).
+- **survival** — Kaplan–Meier curves (overall and event-free survival) for the
+  cohort, by group, with the patients behind each curve.
 
 This is a prototype sketch for ARPA-H PCX.
 
-## CLI
+## Development
 
-Locally add PCX deidentified data in `data/`. The directory is gitignored, and dev server reads files from there.
+From the repo root:
 
 ```bash
 pnpm install
-cp /path/to/PCX_30_deid_tables/pcx_30_*.csv data/
-pnpm dev
+pnpm dev:chronicle   # dev harness on http://localhost:5184
 ```
 
-Looks for 6 tables listed in [`src/core/schema.ts`](src/core/schema.ts).
+The dev harness reads the committed, de-identified PCX package in the repo's
+`sample-data/pcx/` (synced into `public/data/`, which is gitignored). It looks
+for the 6 tables listed in [`src/core/schema.ts`](src/core/schema.ts).
 
-`pnpm build` typechecks and bundles the app but deliberately copies no data
-into `dist/`: a `dist/` is a static site, and one built from the real tables
-would put patient-level rows on whatever server it lands on.
+Checks, as CI runs them (`pnpm --filter udi-chronicle <script>`): `format:check`,
+`lint`, `typecheck`, `test`, `build:lib`. The library build ships no data.
 
 ## Layout
 
@@ -43,7 +45,7 @@ src/data/fetchTables.ts   browser adapter, I/O
 src/story/        derived state, course bands, lanes, cohort stats, alignment
 src/components/   SketchTimeline, MultiPatient, Inspector, Legend
 src/rough/pen.ts  hand-drawn stroke helpers
-data/             gitignored
+src/index.ts      library entry
 ```
 
 ## License

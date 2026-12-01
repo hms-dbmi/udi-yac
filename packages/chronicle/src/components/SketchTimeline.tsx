@@ -212,7 +212,12 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
     return [lo - pad, hi + pad];
   }, [story, track]);
 
-  useEffect(() => setWin(null), [story]);
+  // a new patient starts zoomed out
+  const [winFor, setWinFor] = useState(story);
+  if (winFor !== story) {
+    setWinFor(story);
+    setWin(null);
+  }
 
   const view = win ?? full;
   const groups = useMemo(() => buildLanes(story), [story]);
@@ -235,12 +240,15 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
     [full],
   );
 
+  // latest values for the wheel listener, which is attached once
   const viewRef = useRef(view);
-  viewRef.current = view;
   const clampRef = useRef(clampWin);
-  clampRef.current = clampWin;
   const widthRef = useRef(width);
-  widthRef.current = width;
+  useLayoutEffect(() => {
+    viewRef.current = view;
+    clampRef.current = clampWin;
+    widthRef.current = width;
+  });
 
   useEffect(() => {
     const el = svgRef.current;
@@ -343,7 +351,7 @@ export function SketchTimeline({ story, track, bands, selection, onSelect }: Pro
     let spans: SpanMark[] = [];
     let lowerTop = contentTop;
     const laneRows: LaneRow[] = [];
-    let contentBottom = contentTop;
+    let contentBottom: number;
 
     if (mode === 'single') {
       const pointMeta = dated
