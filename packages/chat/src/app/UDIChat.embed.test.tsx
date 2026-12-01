@@ -467,6 +467,30 @@ describe('UDIChat — host filters', () => {
     expect(onFiltersChange).toHaveBeenLastCalledWith([{ ...sexFilter, origin: 'host' }]);
   });
 
+  it('applies to every tab, and is reported again for the tab switched to', async () => {
+    const onFiltersChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <UDIDashboard
+        {...seedConfig}
+        initialSession={{ ...seededSession, tabs: [{ ...seededSession, tabName: 'Second' }] }}
+        filters={[sexFilter]}
+        onFiltersChange={onFiltersChange}
+      />,
+    );
+    expect(await screen.findByRole('tab', { name: 'Second' })).toBeTruthy();
+    await vi.waitFor(() =>
+      expect(onFiltersChange).toHaveBeenLastCalledWith([{ ...sexFilter, origin: 'host' }]),
+    );
+    const before = onFiltersChange.mock.calls.length;
+
+    await user.click(screen.getByRole('tab', { name: 'Second' }));
+    expect(screen.getByRole('tab', { name: 'Second' }).getAttribute('aria-selected')).toBe('true');
+    // Same filters, reported again: the host hears which tab it is looking at.
+    await vi.waitFor(() => expect(onFiltersChange.mock.calls.length).toBeGreaterThan(before));
+    expect(onFiltersChange).toHaveBeenLastCalledWith([{ ...sexFilter, origin: 'host' }]);
+  });
+
   it('gives each tab’s charts that tab’s selection scope', async () => {
     render(
       <UDIDashboard

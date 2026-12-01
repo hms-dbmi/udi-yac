@@ -7,7 +7,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { UDIChatProvider, useConversationStore, useGlobalStore } from '@/app/UDIChatContext';
+import {
+  UDIChatProvider,
+  useConversationStore,
+  useGlobalStore,
+  useTabsStore,
+} from '@/app/UDIChatContext';
 import { useChatApi } from './useChatApi';
 
 function stubFetch(response: Response) {
@@ -102,5 +107,83 @@ describe('useChatApi after the conversation changes mid-request', () => {
     expect(conversation.getState().sessionUsage.requests).toBe(0);
     expect(result.current.api.error).toBeNull();
     expect(result.current.api.isLoading).toBe(false);
+  });
+});
+
+describe('useChatApi and dashboard tabs', () => {
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <UDIChatProvider>{children}</UDIChatProvider>
+  );
+  const hook = () =>
+    renderHook(
+      () => ({
+        api: useChatApi({ apiBaseUrl: '/api/yac', tabs: true }),
+        conversation: useConversationStore(),
+        tabs: useTabsStore(),
+      }),
+      { wrapper },
+    );
+
+  it('tells the agent the chat has tabs', async () => {
+    const fetchMock = stubFetch(json([]));
+    const { result } = hook();
+    result.current.conversation.getState().addMessage({ role: 'user', content: 'hi' });
+    await act(() => result.current.api.retryLastUserMessage());
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body as string).tabs).toBe(true);
+  });
+
+  it('puts a reply that opens a tab in a fork, and leaves a chip behind', async () => {
+    stubFetch(
+      json([
+        { name: 'OpenTab', arguments: { title: 'Group 3 by sex' } },
+        { name: 'FreeTextExplain', arguments: { text: 'Here.' } },
+      ]),
+    );
+    const { result } = hook();
+    const source = result.current.conversation;
+    source.getState().addMessage({ role: 'user', content: 'split by sex in a new tab' });
+    await act(() => result.current.api.retryLastUserMessage());
+
+    const tabs = result.current.tabs.getState();
+    expect(tabs.tabs.map((t) => t.name)).toEqual(['Dashboard', 'Group 3 by sex']);
+    const fork = tabs.getActiveTab();
+    expect(fork.name).toBe('Group 3 by sex');
+    // The fork has the question and the whole reply.
+    const forkMessages = fork.conversation.getState().messages;
+    expect(forkMessages[0].content).toBe('split by sex in a new tab');
+    expect(forkMessages[1].tool_calls?.map((tc) => tc.function.name)).toEqual([
+      'OpenTab',
+      'FreeTextExplain',
+    ]);
+    // The source keeps the question and a chip that leads to the fork.
+    const chip = source.getState().messages[1].tool_calls?.[0].function;
+    expect(chip?.name).toBe('OpenTab');
+    expect(chip?.meta?.tabId).toBe(fork.id);
+  });
+
+  it('delivers a reply to the tab it was asked from after a switch', async () => {
+    let respond!: (response: Response) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((resolve) => (respond = resolve))),
+    );
+    const { result } = hook();
+    const asked = result.current.conversation;
+    asked.getState().addMessage({ role: 'user', content: 'question in tab one' });
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result.current.api.retryLastUserMessage();
+    });
+    act(() => {
+      result.current.tabs.getState().addTab({ name: 'Elsewhere' });
+    });
+    await act(async () => {
+      respond(json([{ name: 'FreeTextExplain', arguments: { text: 'Answer.' } }]));
+      await pending;
+    });
+    expect(asked.getState().messages.map((m) => m.role)).toEqual(['user', 'assistant']);
+    expect(result.current.tabs.getState().getActiveTab().conversation.getState().messages).toEqual(
+      [],
+    );
   });
 });
