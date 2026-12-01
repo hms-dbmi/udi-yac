@@ -147,6 +147,7 @@ Embedding in another app? Two things worth knowing up front:
 | `cohort`                | `{ entity, fields? }?`    | The table whose filtered rows to report, and their key fields (default: its `primaryKey`). See [Reporting the filtered cohort](#reporting-the-filtered-cohort).                                                                                  |
 | `onCohortChange`        | `(cohort) => void`        | Called with the key fields of every `cohort.entity` row all filters leave, or `null` while none reaches it. See [Reporting the filtered cohort](#reporting-the-filtered-cohort).                                                                 |
 | `issueReporting`        | `boolean?`                | Let users report a problem to the development team: a Report an issue item in the Session menu, a button on the crash screen, and an offer from the agent. Needs LangFuse on the agent, which records reports via `POST /v1/yac/issue_report`.   |
+| `plugins`               | `readonly UDIPlugin[]?`   | Views the agent may open, from plugin packages such as `udi-chronicle`. Pass a stable (module-level) array. See [Plugins](#plugins).                                                                                                             |
 | `className`             | `string?`                 | CSS class for the root element                                                                                                                                                                                                                   |
 | `style`                 | `CSSProperties?`          | Inline styles for the root element                                                                                                                                                                                                               |
 
@@ -281,6 +282,58 @@ then mirror chart clicks and chat requests into its own controls, matching on `d
 field. Dropping a host entry removes the filter only while the host was its last editor. Filters
 on several fields stay separate. Don't scope a filter to its own table: it is treated as
 unscoped, since a plain filter already reaches every related table through its foreign keys.
+
+### Dashboard tabs
+
+The dashboard has tabs, each a session of its own: its own conversation, charts and filters.
+Users switch tabs, open a blank one ("+"), duplicate one (its conversation and filters come
+along), rename one (double-click) and close one. The agent can open a tab too, when asked to put
+something in a new tab or side by side: the reply then lands in a copy of the tab it was asked
+from, and that tab keeps a chip that leads there. In read-only, tabs can be switched but not
+changed.
+
+- **Host filters** apply to every tab: each tab's own filters add to them.
+- **`onFiltersChange`** and **`onCohortChange`** report the tab on screen, and report again when
+  the user switches tabs.
+- **Session exports** carry every tab: the first at the top level, the rest under `tabs`
+  (with `tabName` and `activeTab`). A single tab exports exactly as before tabs existed, and an
+  older export opens as one tab.
+- The two most recently used tabs stay mounted beside the one on screen, so switching back keeps
+  each chart's and plugin's on-screen state; older tabs keep their session and redraw on return.
+
+### Plugins
+
+A plugin adds a view the agent can open: a separate package that declares the tools the agent may
+call and the component to render. `udi-chronicle` (clinical patient timelines) is the first:
+
+```tsx
+import { chroniclePlugin } from 'udi-chronicle';
+import 'udi-chronicle/style.css';
+
+const PLUGINS = [chroniclePlugin]; // module level
+
+<UDIChat {...config} plugins={PLUGINS} />;
+```
+
+The chat sends each plugin's tools to the agent (`pluginTools`); when the agent calls one, the
+chat renders the plugin as a card in the current tab or in a tab of its own (the plugin's
+`placement`). A plugin component (`UDIPluginProps`) receives:
+
+- **`args`**: the call's arguments.
+- **`cohorts`**: the subjects (`UDIPlugin.subject`, by primary key) the tab's filters keep, as one
+  `all` cohort. For a tool declared with `split: true`, the agent may pass `split_by` (a column,
+  and optionally a grouping of its values), and each group becomes a cohort. Recomputed when the
+  filters change.
+- **`query(spec)`**: rows from the loaded tables, by entity name, _without_ the tab's filters.
+  Use `cohorts` to know whom to show, so a row-level filter does not cut a view's other rows.
+  Browser mode only for now: in server-side data mode row queries stop at the row cap.
+- **`palette`**: the chat's colors.
+
+Rules for a plugin package: render only scoped CSS (no resets, nothing on `:root`); take `react`
+as a peer dependency; import `udi-yac` for types only; and never import `udi-toolkit` at runtime,
+since the chat bundles its own copy and a plugin's would see none of the loaded tables.
+`validateConfig` applies the agent's rules to each tool up front. A tool's description reaches the
+model as trusted text, so vet the plugins you install as you would code.
 
 ### Reporting the filtered cohort
 

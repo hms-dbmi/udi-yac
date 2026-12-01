@@ -26,6 +26,7 @@ const PAGES = [
   ['packages/chat/README.md', 'integrate/chat', 'Embed the chat (udi-yac)'],
   ['sample-data/readme.md', 'integrate/data-packages', 'Data package format'],
   ['packages/grammar/README.md', 'integrate/toolkit', 'Grammar toolkit (udi-toolkit)'],
+  ['packages/chronicle/README.md', 'integrate/chronicle', 'Patient timelines (udi-chronicle)'],
   [
     'packages/grammar-py/README.md',
     'integrate/grammar-py',
