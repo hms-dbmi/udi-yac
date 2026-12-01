@@ -161,3 +161,49 @@ describe('validateConfig', () => {
     expect(caught!.message).toMatch(/No data source provided/);
   });
 });
+
+describe('validateConfig plugins', () => {
+  const Component = () => null;
+  const tool = (name: string, parameters: Record<string, unknown> = { type: 'object' }) => ({
+    name,
+    description: 'A view.',
+    parameters,
+  });
+  const plugin = (overrides: Record<string, unknown> = {}) => ({
+    id: 'chronicle',
+    label: 'Patient timelines',
+    placement: 'tab' as const,
+    subject: 'Patient',
+    tools: [tool('chronicle_timeline')],
+    Component,
+    ...overrides,
+  });
+  const check = (plugins: unknown[]) => () =>
+    validateConfig({
+      apiBaseUrl: 'http://localhost:8007',
+      dataPackagePath: '/data/x.json',
+      plugins: plugins as UDIChatConfig['plugins'],
+    });
+
+  it('accepts a well-formed plugin', () => {
+    expect(check([plugin()])).not.toThrow();
+  });
+
+  it.each([
+    [[plugin({ placement: 'sidebar' })], 'placement must be "card" or "tab"'],
+    [[plugin(), plugin({ tools: [tool('other_view')] })], 'the id is used twice'],
+    [[plugin({ tools: [tool('FilterData')] })], 'built-in tool'],
+    [[plugin({ tools: [tool('opentab')] })], 'built-in tool'],
+    [[plugin({ tools: [tool('1view')] })], 'must start with a letter'],
+    [[plugin({ tools: [tool('v'), tool('V')] })], 'declared twice'],
+    [[plugin({ tools: [tool('v', { type: 'string' })] })], 'type "object"'],
+    [
+      [plugin({ tools: [tool('v', { type: 'object', properties: { split_by: {} } })] })],
+      'may not declare split_by',
+    ],
+    [[plugin({ subject: '' })], 'subject'],
+    [[plugin({ tools: [] })], 'at least one tool'],
+  ])('refuses %j', (plugins, message) => {
+    expect(check(plugins)).toThrow(message);
+  });
+});
