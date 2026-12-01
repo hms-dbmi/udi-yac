@@ -7,7 +7,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
-import { useDashboard, useDashboardStore } from '@/app/UDIChatContext';
+import { useDashboard, useDashboardStore, usePlugins } from '@/app/UDIChatContext';
 import { MarkdownText } from '@/components/MarkdownText';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -32,6 +32,7 @@ const TOOL_CALL_LABELS: Record<string, string> = {
 };
 
 export function MessageBubble({ message, messageIndex, onSelectSuggestion }: MessageBubbleProps) {
+  const plugins = usePlugins();
   const vizKey = useDashboard((s) => s.vizKey);
   // Subscribe to the map (not the `isActive` selector, whose function identity
   // never changes) so opening or closing a card re-renders this bubble — the
@@ -144,7 +145,10 @@ export function MessageBubble({ message, messageIndex, onSelectSuggestion }: Mes
                 >
                   <div className="udi:flex udi:items-center udi:gap-0.5">
                     <AccordionTrigger className="udi:text-xs">
-                      {TOOL_CALL_LABELS[tc.function.name] ?? tc.function.name}
+                      {TOOL_CALL_LABELS[tc.function.name] ??
+                        plugins.find((p) => p.tools.some((t) => t.name === tc.function.name))
+                          ?.label ??
+                        tc.function.name}
                     </AccordionTrigger>
                     {isActive(itemKey) && <JumpToVizButton onClick={() => jumpToViz(itemKey)} />}
                   </div>

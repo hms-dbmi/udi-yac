@@ -60,6 +60,7 @@ export function applySessionExport(
   dashboard.importDashboard(
     {
       visualizations: session.visualizations,
+      pluginCards: session.pluginCards,
       layout: session.layout,
       removedVisualizations: session.removedVisualizations,
     },

@@ -25,6 +25,7 @@ import {
 } from '../utils/gridDefaults';
 import { packRowMajor } from '../utils/gridPacking';
 import { DashboardCard } from './DashboardCard';
+import { PluginCard } from './PluginCard';
 
 interface DashboardGridProps {
   selections: DataSelections;
@@ -33,6 +34,7 @@ interface DashboardGridProps {
 export function DashboardGrid({ selections }: DashboardGridProps) {
   const items = useDashboard((s) => s.layout.items);
   const activeVisualizations = useDashboard((s) => s.activeVisualizations);
+  const pluginCards = useDashboard((s) => s.pluginCards);
   const gridCols = useDashboard((s) => s.gridCols);
   const gridRowHeight = useDashboard((s) => s.gridRowHeight);
   const dashboardStore = useDashboardStore();
@@ -259,10 +261,15 @@ export function DashboardGrid({ selections }: DashboardGridProps) {
             .sort((a, b) => (a.i < b.i ? -1 : a.i > b.i ? 1 : 0))
             .map((it) => {
               const viz = activeVisualizations.get(it.i);
-              if (!viz) return null;
+              const plugin = viz ? undefined : pluginCards.get(it.i);
+              if (!viz && !plugin) return null;
               return (
                 <div key={it.i} className="dashboard-grid-slot">
-                  <DashboardCard vizKey={it.i} viz={viz} selections={selections} />
+                  {viz ? (
+                    <DashboardCard vizKey={it.i} viz={viz} selections={selections} />
+                  ) : (
+                    <PluginCard cardKey={it.i} card={plugin!} />
+                  )}
                 </div>
               );
             })}
