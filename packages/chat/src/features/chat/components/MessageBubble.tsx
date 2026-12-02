@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useJumpTarget } from '@/hooks/useJumpTarget';
 import { cn } from '@/lib/utils';
+import { findPlugin } from '@/utils/plugins';
 
 interface MessageBubbleProps {
   message: Message;
@@ -144,8 +145,7 @@ export function MessageBubble({ message, messageIndex, onSelectSuggestion }: Mes
                   <div className="udi:flex udi:items-center udi:gap-0.5">
                     <AccordionTrigger className="udi:text-xs">
                       {TOOL_CALL_LABELS[tc.function.name] ??
-                        plugins.find((p) => p.tools.some((t) => t.name === tc.function.name))
-                          ?.label ??
+                        findPlugin(plugins, tc.function.name)?.label ??
                         tc.function.name}
                     </AccordionTrigger>
                     {isActive(itemKey) && <JumpToVizButton onClick={() => jumpToViz(itemKey)} />}

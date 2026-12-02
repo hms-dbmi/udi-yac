@@ -8,7 +8,7 @@ import type { DashboardState } from '../stores/dashboardStore';
 import type { DataFiltersState } from '../stores/dataFiltersStore';
 import { withLinkedSelections } from './linkedSelections';
 
-interface TabStores {
+export interface TabStores {
   dashboard: StoreApi<DashboardState>;
   dataFilters: StoreApi<DataFiltersState>;
   dataPackage: StoreApi<DataPackageState>;
@@ -24,12 +24,13 @@ function sourceOf(dataPackage: StoreApi<DataPackageState>, name: string) {
 
 /**
  * A plugin's `query`: rows from the loaded tables, without the tab's filters.
+ * In the default scope, since it reads no selections: one cached result
+ * serves every tab, whatever their filters.
  */
 // ponytail: row-level, so in remote mode it hits the 5000-row cap; push the
 // cohort's keys down as a filter when plugins run against a remote package
 export async function pluginQuery(
   dataPackage: StoreApi<DataPackageState>,
-  scope: string,
   spec: UDIPluginQuery,
 ): Promise<Row[]> {
   const names = Array.isArray(spec.source) ? spec.source : [spec.source];
@@ -42,9 +43,51 @@ export async function pluginQuery(
       transformation: spec.transformation,
     },
     undefined,
-    { displayDataOnly: true, scope },
+    { displayDataOnly: true },
   );
   return (result?.displayData as Row[] | undefined) ?? [];
+}
+
+/** The tab's filters that reach `entity`, as transformations; empty when none do. */
+export function tabFilters(stores: TabStores, entity: string): DataTransformation[] {
+  const dashboard = stores.dashboard.getState();
+  return dashboard.getNamedFilters(
+    dashboard.getFilterIds(stores.dataFilters, stores.dataPackage),
+    entity,
+    stores.dataFilters,
+    stores.dataPackage,
+  ) as DataTransformation[];
+}
+
+/**
+ * The distinct `fields` of the `entity` rows the tab's filters keep, by the
+ * dashboard's own filter builder, so they are what a chart of that table
+ * shows. Grouped, so a remote package returns every key rather than its row
+ * cap. `null` while the toolkit has no result yet.
+ */
+export async function filteredKeys(
+  stores: TabStores,
+  scope: string,
+  entity: string,
+  fields: string[],
+  filters: DataTransformation[] = tabFilters(stores, entity),
+): Promise<Row[] | null> {
+  const { name, source } = sourceOf(stores.dataPackage, entity);
+  const dataFilters = stores.dataFilters.getState();
+  const result = await queryData(
+    {
+      source: { name, source },
+      transformation: [...filters, { groupby: fields }, { rollup: { n: { op: 'count' } } }],
+    },
+    withLinkedSelections(
+      dataFilters.dataSelections,
+      stores.dataPackage.getState().dimensionLinks,
+      dataFilters.filterScopes,
+    ),
+    // Explicit: left out, it runs the unfiltered pass as well.
+    { displayDataOnly: true, scope },
+  );
+  return result ? (result.displayData as Row[]) : null;
 }
 
 /**
@@ -59,30 +102,10 @@ export async function resolveCohorts(
   scope: string,
   subject: string,
 ): Promise<UDIPluginCohort[]> {
-  const { name, source, resource } = sourceOf(stores.dataPackage, subject);
+  const { resource } = sourceOf(stores.dataPackage, subject);
   const key = resource.schema.primaryKey?.[0];
   if (!key) throw new Error(`Table "${subject}" needs a primary key to list its subjects.`);
-  const dashboard = stores.dashboard.getState();
-  const named = dashboard.getNamedFilters(
-    dashboard.getFilterIds(stores.dataFilters, stores.dataPackage),
-    subject,
-    stores.dataFilters,
-    stores.dataPackage,
-  ) as DataTransformation[];
-  const filters = stores.dataFilters.getState();
-  const result = await queryData(
-    {
-      source: { name, source },
-      transformation: [...named, { groupby: [key] }, { rollup: { n: { op: 'count' } } }],
-    },
-    withLinkedSelections(
-      filters.dataSelections,
-      stores.dataPackage.getState().dimensionLinks,
-      filters.filterScopes,
-    ),
-    { displayDataOnly: true, scope },
-  );
-  const keys = ((result?.displayData as Row[] | undefined) ?? [])
+  const keys = ((await filteredKeys(stores, scope, subject, [key])) ?? [])
     .map((row) => row[key])
     .filter((v) => v != null)
     .map(String);

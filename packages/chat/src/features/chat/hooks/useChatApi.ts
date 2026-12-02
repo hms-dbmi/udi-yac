@@ -14,6 +14,7 @@ import {
 import { agentFilterState, openReplyTab, selectFilters } from '@/features/dashboard';
 import { generateEventId } from '@/lib/utils';
 import type { Message } from '@/types/messages';
+import { findPlugin } from '@/utils/plugins';
 
 interface UseChatApiOptions {
   /**
@@ -136,7 +137,7 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
         const dashboard = (targetTab?.dashboard ?? dashboardStore).getState();
         const messageIndex = target.getState().messages.length - 1;
         toolCalls.forEach((tc, j) => {
-          const plugin = plugins.find((p) => p.tools.some((t) => t.name === tc.name));
+          const plugin = findPlugin(plugins, tc.name);
           if (!plugin) return;
           dashboard.addPluginCard(dashboard.vizKey(messageIndex, j), {
             tool: tc.name,
