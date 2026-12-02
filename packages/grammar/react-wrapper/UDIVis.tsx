@@ -3,7 +3,7 @@ import type { UDIGrammar } from '../GrammarTypes';
 import type { UDIPalette } from '../Palette';
 import type { DataSelections } from '../DataSourcesStore';
 import type { RecordUrlFn } from '../recordUrl';
-import { UDIToolkitContext } from './UDIToolkitProvider';
+import { SelectionScopeContext, UDIToolkitContext } from './UDIToolkitProvider';
 
 export interface UDIVisProps {
   spec: UDIGrammar;
@@ -32,7 +32,7 @@ export interface UDIVisProps {
   /**
    * The selection scope the chart filters by and brushes into (see
    * `useSelectionStore`). Charts in different scopes share tables but not
-   * selections. Default `''`.
+   * selections. Default: the enclosing `UDISelectionScope`'s, else `''`.
    */
   scope?: string;
   onSelectionChange?: (selections: DataSelections) => void;
@@ -79,6 +79,8 @@ export function UDIVis({
   // channel in VegaLite.vue / table cell renderers). Default context value
   // is `{ palette: undefined }` so this is a no-op when no provider exists.
   const context = React.useContext(UDIToolkitContext);
+  const contextScope = React.useContext(SelectionScopeContext);
+  const effectiveScope = scope ?? contextScope;
   const effectivePalette = palette ?? context.palette;
   const effectiveFontScale = fontScale ?? context.fontScale;
   const effectiveRecordUrl = recordUrl ?? context.recordUrl;
@@ -183,6 +185,6 @@ export function UDIVis({
     style,
     // An attribute set at creation, so the chart is in its scope from the
     // first render rather than after a layout effect.
-    ...(scope ? { scope } : {}),
+    ...(effectiveScope ? { scope: effectiveScope } : {}),
   });
 }

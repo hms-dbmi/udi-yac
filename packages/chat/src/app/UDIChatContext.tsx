@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useStore, type StoreApi } from 'zustand';
-import { clearAllSelections, disposeSelectionScope } from 'udi-toolkit/react';
+import { clearAllSelections, disposeSelectionScope, UDISelectionScope } from 'udi-toolkit/react';
 import type { DownloadAction, EntityIconMap } from '@/features/dashboard';
 import type { TrackerFn } from '@/app/UDIChatConfig';
 import { generateEventId } from '@/lib/utils';
@@ -117,7 +117,7 @@ export function UDIChatProvider({
       refitOnReadOnlyChange,
     });
   }, [globalStore, readOnly, refitOnReadOnlyChange]);
-  return <UDIChatContext.Provider value={value}>{children}</UDIChatContext.Provider>;
+  return <TabContext value={value}>{children}</TabContext>;
 }
 
 /**
@@ -128,7 +128,19 @@ export function TabStoresProvider({ tabId, children }: { tabId: string; children
   const parent = useStores();
   const tab = useStore(parent.tabs, (s) => s.getTab(tabId));
   const value = useMemo(() => (tab ? storesFor(parent, tab) : parent), [parent, tab]);
-  return <UDIChatContext.Provider value={value}>{children}</UDIChatContext.Provider>;
+  return <TabContext value={value}>{children}</TabContext>;
+}
+
+/**
+ * One tab's stores, and its selection scope as the default for every chart
+ * and toolkit hook inside, so none of them can filter against another tab.
+ */
+function TabContext({ value, children }: { value: UDIChatStores; children: ReactNode }) {
+  return (
+    <UDIChatContext.Provider value={value}>
+      <UDISelectionScope scope={tabScope(value.tabId)}>{children}</UDISelectionScope>
+    </UDIChatContext.Provider>
+  );
 }
 
 function useStores() {
@@ -198,7 +210,11 @@ export function useTabId(): string {
   return useStores().tabId;
 }
 
-/** The toolkit selection scope of this tab's charts and queries. */
+/**
+ * The toolkit selection scope of this tab's charts and queries. Charts and
+ * toolkit hooks get it from context; pass it to imperative toolkit calls
+ * (`queryData`, `clearAllSelections`), which can't read context.
+ */
 export function useTabScope(): string {
   return tabScope(useStores().tabId);
 }

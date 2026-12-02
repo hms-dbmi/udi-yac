@@ -9,7 +9,6 @@ import {
   useMemoryBankStore,
   useDataPackage,
   useDataPackageStore,
-  useTabScope,
 } from '@/app/UDIChatContext';
 import { usePalette } from 'udi-toolkit/react';
 import { applyFieldLabels, resolveVizTitle, useVizTitleLabels } from '@/features/dashboard';
@@ -27,7 +26,6 @@ export function MemoryBankDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const scope = useTabScope();
   const closedVisualizations = useMemoryBank((s) => s.closedVisualizations);
   const sourceResolver = useDataPackage((s) => s.sourceResolver);
   const palette = usePalette();
@@ -89,7 +87,6 @@ export function MemoryBankDialog({
                   className="udi:block udi:h-full udi:w-full"
                   spec={applyFieldLabels(viz.interactiveSpec, titleLabels)}
                   sourceResolver={sourceResolver}
-                  scope={scope}
                   palette={palette}
                   fillContainer
                 />

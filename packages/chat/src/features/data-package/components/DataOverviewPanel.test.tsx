@@ -17,6 +17,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 vi.mock('udi-toolkit/react', () => ({
+  UDISelectionScope: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   UDIVis: () => <div data-testid="udi-vis" />,
   usePalette: () => undefined,
 }));

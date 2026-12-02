@@ -16,6 +16,17 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 } as unknown as typeof ResizeObserver;
 
+// The dashboard's sticky header watches a sentinel with one. A tab mounted
+// with its charts already in place (a second tab from a session) reaches it.
+globalThis.IntersectionObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() {
+    return [];
+  }
+} as unknown as typeof IntersectionObserver;
+
 Element.prototype.getAnimations ??= () => [];
 
 // jsdom implements scrollTo on window but not on elements, and the message

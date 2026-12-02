@@ -13,6 +13,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 
 vi.mock('udi-toolkit/react', () => ({
+  UDISelectionScope: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   UDIVis: () => <div data-testid="udi-vis" />,
   usePalette: () => undefined,
   describeTransformations: () => [],
