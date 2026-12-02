@@ -1,5 +1,6 @@
 import type { StoreApi } from 'zustand';
 import type { UDIPlugin } from '@/types/plugins';
+import { findPlugin } from '@/utils/plugins';
 import type { TabsState } from '../stores/tabsStore';
 
 interface ReplyToolCall {
@@ -27,10 +28,8 @@ export function openReplyTab(
   let title = typeof openTab?.arguments.title === 'string' ? openTab.arguments.title.trim() : '';
   if (!openTab) {
     const tabPlugin = toolCalls
-      .map((tc) =>
-        plugins.find((p) => p.placement === 'tab' && p.tools.some((t) => t.name === tc.name)),
-      )
-      .find(Boolean);
+      .map((tc) => findPlugin(plugins, tc.name))
+      .find((p) => p?.placement === 'tab');
     if (!tabPlugin) return null;
     title = tabPlugin.label;
   }

@@ -186,4 +186,58 @@ describe('useChatApi and dashboard tabs', () => {
       [],
     );
   });
+  it('shows the wait only in the tab that asked', async () => {
+    let respond!: (response: Response) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((resolve) => (respond = resolve))),
+    );
+    const { result } = hook();
+    result.current.conversation.getState().addMessage({ role: 'user', content: 'question' });
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result.current.api.retryLastUserMessage();
+    });
+    expect(result.current.api.isLoading).toBe(true);
+    act(() => {
+      result.current.tabs.getState().addTab({ name: 'Elsewhere' });
+    });
+    expect(result.current.api.isLoading).toBe(false);
+    act(() => result.current.tabs.getState().setActiveTab('main'));
+    expect(result.current.api.isLoading).toBe(true);
+    await act(async () => {
+      respond(json([{ name: 'FreeTextExplain', arguments: { text: 'Answer.' } }]));
+      await pending;
+    });
+    expect(result.current.api.isLoading).toBe(false);
+  });
+
+  it('aborts the request when the tab that asked closes', async () => {
+    const fetchMock = vi.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          );
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const { result } = hook();
+    const asked = result.current.conversation;
+    asked.getState().addMessage({ role: 'user', content: 'question' });
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result.current.api.retryLastUserMessage();
+    });
+    act(() => {
+      result.current.tabs.getState().addTab({ name: 'Elsewhere' });
+    });
+    act(() => result.current.tabs.getState().closeTab('main'));
+    await act(() => pending);
+
+    expect((fetchMock.mock.calls[0][1].signal as AbortSignal).aborted).toBe(true);
+    expect(asked.getState().messages.map((m) => m.role)).toEqual(['user']);
+    expect(result.current.api.error).toBeNull();
+    expect(result.current.api.isLoading).toBe(false);
+  });
 });
