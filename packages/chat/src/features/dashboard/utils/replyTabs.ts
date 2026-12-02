@@ -23,7 +23,8 @@ export function openReplyTab(
   toolCalls: readonly ReplyToolCall[],
   plugins: readonly UDIPlugin[],
 ): { tabId: string; title: string } | null {
-  if (!tabs.getState().getTab(sourceTabId)) return null;
+  const source = tabs.getState().getTab(sourceTabId);
+  if (!source) return null;
   const openTab = toolCalls.find((tc) => tc.name === 'OpenTab');
   let title = typeof openTab?.arguments.title === 'string' ? openTab.arguments.title.trim() : '';
   if (!openTab) {
@@ -31,6 +32,9 @@ export function openReplyTab(
       .map((tc) => findPlugin(plugins, tc.name))
       .find((p) => p?.placement === 'tab');
     if (!tabPlugin) return null;
+    // Asked from that plugin's own tab: the new view lands there instead.
+    const shown = [...source.dashboard.getState().pluginCards.values()];
+    if (shown.some((card) => findPlugin([tabPlugin], card.tool))) return null;
     title = tabPlugin.label;
   }
   const tabId = tabs.getState().addTab({ forkFrom: sourceTabId, name: title || 'New tab' });

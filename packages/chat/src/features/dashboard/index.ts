@@ -82,6 +82,7 @@ export { useActiveFilters, selectFilters, type ActiveFilter } from './hooks/useF
 export { agentFilterState, type AgentFilterEntry } from './utils/agentFilterState';
 export { agentDashboardState, type AgentDashboardState } from './utils/agentDashboardState';
 export { openReplyTab } from './utils/replyTabs';
+export { filteredKeys, tabFilters } from './utils/pluginCohorts';
 export { TabStrip } from './components/TabStrip';
 
 export type {

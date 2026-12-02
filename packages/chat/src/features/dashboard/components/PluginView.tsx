@@ -45,7 +45,9 @@ export function PluginView({ card }: { card: PluginCard }) {
       )
         .then((next) => {
           if (stale) return;
-          setCohorts(next);
+          // The same cohorts keep their identity, so a filter edit that
+          // changes nobody's membership doesn't make the plugin recompute.
+          setCohorts((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
           setError(null);
         })
         .catch((e: unknown) => !stale && setError(e instanceof Error ? e.message : String(e)));
@@ -66,8 +68,8 @@ export function PluginView({ card }: { card: PluginCard }) {
   ]);
 
   const query = useCallback(
-    (spec: UDIPluginQuery) => pluginQuery(dataPackageStore, scope, spec),
-    [dataPackageStore, scope],
+    (spec: UDIPluginQuery) => pluginQuery(dataPackageStore, spec),
+    [dataPackageStore],
   );
   const args = useMemo(() => {
     const rest = { ...card.args };
