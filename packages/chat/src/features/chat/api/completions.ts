@@ -1,5 +1,6 @@
 import type { Message, ToolCallMeta } from '@/types/messages';
 import type { AgentFilterEntry } from '@/features/dashboard';
+import type { UDIPluginTool } from '@/types/plugins';
 import { httpError } from '@/utils/httpError';
 
 export interface QueryConfig {
@@ -9,6 +10,8 @@ export interface QueryConfig {
   model?: string;
   /** Tell the agent it may offer an issue report (see `UDIChatConfig.issueReporting`). */
   issueReporting?: boolean;
+  /** The host's plugin tools, offered to the agent (see `UDIChatConfig.plugins`). */
+  pluginTools?: readonly UDIPluginTool[];
 }
 
 function toYaml(obj: unknown, indent = 0): string {
@@ -40,6 +43,7 @@ function constructQueryBody(
   dataDomains: string,
   filters: AgentFilterEntry[],
   issueReporting?: boolean,
+  pluginTools?: readonly UDIPluginTool[],
 ) {
   const processed = structuredClone(messages).map((msg) => {
     if (msg.role === 'user' && msg.tool_calls?.length) {
@@ -60,6 +64,17 @@ function constructQueryBody(
   return {
     ...(model ? { model } : {}),
     ...(issueReporting ? { issueReporting: true } : {}),
+    // Only the fields the agent reads, so no key a plugin adds reaches it.
+    ...(pluginTools?.length
+      ? {
+          pluginTools: pluginTools.map(({ name, description, parameters, split }) => ({
+            name,
+            description,
+            parameters,
+            ...(split ? { split: true } : {}),
+          })),
+        }
+      : {}),
     messages: processed,
     dataSchema,
     dataDomains,
@@ -126,6 +141,7 @@ export async function queryLLM(
     dataDomains,
     filters,
     config.issueReporting,
+    config.pluginTools,
   );
 
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };

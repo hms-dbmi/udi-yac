@@ -11,7 +11,9 @@ import { useStore, type StoreApi } from 'zustand';
 import { clearAllSelections, disposeSelectionScope, UDISelectionScope } from 'udi-toolkit/react';
 import type { DownloadAction, EntityIconMap } from '@/features/dashboard';
 import type { TrackerFn } from '@/app/UDIChatConfig';
+import type { UDIPlugin } from '@/types/plugins';
 import { generateEventId } from '@/lib/utils';
+import { findPlugin } from '@/utils/plugins';
 import type { ConversationState } from '@/features/chat/stores/conversationStore';
 import type { DashboardState } from '@/features/dashboard/stores/dashboardStore';
 import {
@@ -222,6 +224,31 @@ export function useTabScope(): string {
 // ---------------------------------------------------------------------------
 // Consumer-provided download actions
 // ---------------------------------------------------------------------------
+
+const PluginsContext = createContext<readonly UDIPlugin[]>([]);
+
+export function PluginsProvider({
+  plugins,
+  children,
+}: {
+  plugins: readonly UDIPlugin[] | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <PluginsContext.Provider value={plugins ?? NO_PLUGINS}>{children}</PluginsContext.Provider>
+  );
+}
+const NO_PLUGINS: readonly UDIPlugin[] = [];
+
+export function usePlugins(): readonly UDIPlugin[] {
+  return useContext(PluginsContext);
+}
+
+/** The plugin that declares the tool `name`, if any. */
+export function usePluginForTool(name: string): UDIPlugin | undefined {
+  const plugins = usePlugins();
+  return useMemo(() => findPlugin(plugins, name), [plugins, name]);
+}
 
 const DownloadActionsContext = createContext<readonly DownloadAction[]>([]);
 
