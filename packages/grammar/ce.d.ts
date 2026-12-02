@@ -51,13 +51,22 @@ export declare function loadDataPackage(
  * changes — brushes from <udi-vis> signals, programmatic bindings, or
  * clearAllSelections(). Returns an unsubscribe function.
  */
-export declare function subscribeToSelections(callback: () => void): () => void;
+export declare function subscribeToSelections(
+  callback: () => void,
+  options?: { scope?: string },
+): () => void;
 
-/** Wipe every active selection in the shared DataSourcesStore. */
-export declare function clearAllSelections(): void;
+/** Wipe every active selection in one selection scope (default `''`). */
+export declare function clearAllSelections(scope?: string): void;
 
-/** Snapshot of every active selection in the shared DataSourcesStore. */
-export declare function getDataSelections(): DataSelections;
+/**
+ * Drop a selection scope entirely, for a host closing a dashboard that had
+ * its own scope. The default scope `''` stays.
+ */
+export declare function disposeSelectionScope(scope: string): void;
+
+/** Snapshot of every active selection in one selection scope (default `''`). */
+export declare function getDataSelections(scope?: string): DataSelections;
 
 /**
  * Cube metadata registered for `sourceName` by `loadDataPackage`, or null

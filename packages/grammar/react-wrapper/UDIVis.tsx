@@ -29,6 +29,12 @@ export interface UDIVisProps {
    * provider's.
    */
   recordUrl?: RecordUrlFn;
+  /**
+   * The selection scope the chart filters by and brushes into (see
+   * `useSelectionStore`). Charts in different scopes share tables but not
+   * selections. Default `''`.
+   */
+  scope?: string;
   onSelectionChange?: (selections: DataSelections) => void;
   onDataReady?: (payload: {
     data: object[] | null;
@@ -54,6 +60,7 @@ async function ensureCERegistered() {
 export function UDIVis({
   spec,
   selections,
+  scope,
   sourceResolver,
   fillContainer,
   palette,
@@ -174,5 +181,8 @@ export function UDIVis({
     ref: elRef,
     class: className,
     style,
+    // An attribute set at creation, so the chart is in its scope from the
+    // first render rather than after a layout effect.
+    ...(scope ? { scope } : {}),
   });
 }
