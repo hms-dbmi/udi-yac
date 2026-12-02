@@ -6,13 +6,14 @@
  * entry (which calls customElements.define).
  */
 import './dom-shim.mjs';
-import { UDIVis } from '../dist/react.js';
+import { UDIVis, UDISelectionScope } from '../dist/react.js';
 import { check } from './check.mjs';
 
 const errors = [];
 
 
 check(errors, 'UDIVis', UDIVis);
+check(errors, 'UDISelectionScope', UDISelectionScope);
 
 if (typeof UDIVis !== 'function') {
   errors.push(`UDIVis should be a function, got ${typeof UDIVis}`);

@@ -8,7 +8,7 @@ import {
   buildVizTitle,
   useVizTitleLabels,
 } from '@/features/dashboard';
-import { useDashboard, useDataPackage, useMemoryBank, useTabScope } from '@/app/UDIChatContext';
+import { useDashboard, useDataPackage, useMemoryBank } from '@/app/UDIChatContext';
 import { VisualizationChangeNotice } from './VisualizationChangeNotice';
 
 interface VisualizationCardProps {
@@ -24,7 +24,6 @@ export function VisualizationCard({
   messageIndex,
   toolCallIndex,
 }: VisualizationCardProps) {
-  const scope = useTabScope();
   const titleLabels = useVizTitleLabels();
   const displaySpec = useMemo(() => applyFieldLabels(spec, titleLabels), [spec, titleLabels]);
   // Built from the message's own spec, so the transcript keeps naming the chart
@@ -96,12 +95,7 @@ export function VisualizationCard({
     <div className="udi:py-1">
       {title && <p className="udi:text-xs udi:font-medium udi:mb-1">{title}</p>}
       <div className="udi:w-full udi:max-w-[300px]">
-        <UDIVis
-          spec={displaySpec}
-          sourceResolver={sourceResolver}
-          palette={palette}
-          scope={scope}
-        />
+        <UDIVis spec={displaySpec} sourceResolver={sourceResolver} palette={palette} />
       </div>
       {messageIndex != null && toolCallIndex != null && (
         <div className="udi:mt-1">

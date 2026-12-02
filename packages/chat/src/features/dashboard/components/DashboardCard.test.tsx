@@ -19,6 +19,7 @@ const vis = vi.hoisted(() => ({
 }));
 
 vi.mock('udi-toolkit/react', () => ({
+  UDISelectionScope: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   UDIVis: (props: typeof vis.props) => {
     vis.props = props;
     return <div data-testid="udi-vis" />;

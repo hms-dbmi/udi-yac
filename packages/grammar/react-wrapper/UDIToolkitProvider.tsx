@@ -35,6 +35,33 @@ export const UDIToolkitContext = React.createContext<UDIToolkitContextValue>({
   status: { phase: 'idle', error: null },
 });
 
+/**
+ * The selection scope `UDIVis` and the selection hooks use when they are
+ * given none. Separate from `UDIToolkitContext` so a nested scope keeps the
+ * outer provider's palette.
+ */
+export const SelectionScopeContext = React.createContext('');
+
+/**
+ * Puts everything inside in one selection scope (see `useSelectionStore`): a
+ * host with several dashboards wraps each one, so no chart or hook inside can
+ * forget its scope. An explicit `scope` prop or option still wins. Imperative
+ * calls (`queryData`, `clearAllSelections`) can't read context; pass theirs.
+ */
+export function UDISelectionScope({
+  scope,
+  children,
+}: {
+  scope: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <SelectionScopeContext.Provider value={scope}>
+      {children}
+    </SelectionScopeContext.Provider>
+  );
+}
+
 export interface UDIToolkitProviderProps {
   /**
    * Default palette inherited by every nested `<UDIVis>`. A per-instance
