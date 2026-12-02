@@ -8,7 +8,8 @@ import { PluginsProvider, UDIChatProvider, useDataPackageStore } from '@/app/UDI
 import type { UDIPlugin, UDIPluginProps } from '@/types/plugins';
 import { PluginView } from './PluginView';
 
-vi.mock('../utils/pluginCohorts', () => ({
+vi.mock('../utils/pluginCohorts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../utils/pluginCohorts')>()),
   resolveCohorts: vi.fn(async () => [{ id: 'all', label: 'All', entity: 'Patient', keys: ['C1'] }]),
   pluginQuery: vi.fn(async () => [{ research_id: 'C1' }]),
 }));

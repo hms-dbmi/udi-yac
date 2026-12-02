@@ -250,3 +250,24 @@ export function equalWidthCuts(min: number, max: number, count: number, precisio
   );
   return [...new Set(cuts)];
 }
+
+/**
+ * The stratum a value falls in, or null when it falls in none (a missing
+ * value, or one no group claims when `other` is null). With no grouping, each
+ * value is its own stratum. Same rules as `udiagent.stratify`: cuts are
+ * half-open on the right, so a value equal to a cut starts the next bucket.
+ */
+export function stratumLabel(grouping: Grouping | null, value: unknown): string | null {
+  if (value == null || value === '') return null;
+  if (!grouping) return String(value);
+  if (grouping.type === 'quantitative') {
+    const n = typeof value === 'number' ? value : Number(value);
+    if (!Number.isFinite(n)) return null;
+    const labels = quantitativeLabels(grouping.cuts);
+    const index = grouping.cuts.findIndex((cut) => n < cut);
+    return labels[index === -1 ? labels.length - 1 : index] ?? null;
+  }
+  const text = String(value);
+  const group = grouping.groups.find((g) => g.values.includes(text));
+  return group ? group.label : grouping.other;
+}
