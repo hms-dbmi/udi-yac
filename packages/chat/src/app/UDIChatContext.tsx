@@ -13,6 +13,7 @@ import type { DownloadAction, EntityIconMap } from '@/features/dashboard';
 import type { TrackerFn } from '@/app/UDIChatConfig';
 import type { UDIPlugin } from '@/types/plugins';
 import { generateEventId } from '@/lib/utils';
+import { findPlugin } from '@/utils/plugins';
 import type { ConversationState } from '@/features/chat/stores/conversationStore';
 import type { DashboardState } from '@/features/dashboard/stores/dashboardStore';
 import {
@@ -246,7 +247,7 @@ export function usePlugins(): readonly UDIPlugin[] {
 /** The plugin that declares the tool `name`, if any. */
 export function usePluginForTool(name: string): UDIPlugin | undefined {
   const plugins = usePlugins();
-  return useMemo(() => plugins.find((p) => p.tools.some((t) => t.name === name)), [plugins, name]);
+  return useMemo(() => findPlugin(plugins, name), [plugins, name]);
 }
 
 const DownloadActionsContext = createContext<readonly DownloadAction[]>([]);
