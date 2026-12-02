@@ -44,6 +44,7 @@ from udiagent.structured_functions import (
 from udiagent.tools import (
     INTERNAL_ORCHESTRATOR_TOOLS,
     OFFER_ISSUE_REPORT_TOOL,
+    OPEN_TAB_TOOL,
     ORCHESTRATOR_TOOLS,
     function_call_render_visualization,
 )
@@ -276,6 +277,7 @@ class Orchestrator:
         filters: list[dict] | None = None,
         issue_reporting: bool = False,
         plugin_tools: Sequence["PluginTool"] = (),
+        tabs: bool = False,
     ) -> OrchestratorResult:
         """Run the orchestrator on a user request.
 
@@ -302,6 +304,9 @@ class Orchestrator:
                 ``udiagent.models.PluginTool``). Offered after the built-in
                 tools; a call to one is checked against its schema and returned
                 unexecuted with ``meta.plugin`` set, for the client to render.
+            tabs: The client has dashboard tabs: offer ``OpenTab``, which forks
+                the current tab. A kept ``OpenTab`` call always comes first in
+                the result, and only one is kept.
 
         Returns:
             An ``OrchestratorResult`` with tool_calls, orchestrator_choice, and usage.
@@ -317,6 +322,7 @@ class Orchestrator:
                 filters=filters,
                 issue_reporting=issue_reporting,
                 plugin_tools=plugin_tools,
+                tabs=tabs,
             )
 
     def run_visualization(
@@ -373,6 +379,7 @@ class Orchestrator:
         filters: list[dict] | None = None,
         issue_reporting: bool = False,
         plugin_tools: Sequence["PluginTool"] = (),
+        tabs: bool = False,
     ) -> OrchestratorResult:
         usage = Usage()
 
@@ -398,6 +405,7 @@ class Orchestrator:
                 filters=normalize_filters(filters),
                 issue_reporting=issue_reporting,
                 plugin_tools=plugin_tools,
+                tabs=tabs,
             )
         except BudgetExceededError as err:
             if budget_check is None:
@@ -828,6 +836,19 @@ class Orchestrator:
 
         return {"name": "FreeTextExplain", "arguments": plugin_failure_args(tool, errors)}
 
+    def _handle_open_tab(
+        self,
+        tool_args,
+        messages,
+        data_schema,
+        data_domains,
+        usage,
+        openai_api_key=None,
+        model=None,
+    ):
+        title = str(tool_args.get("title") or "").strip()[:100] or "New tab"
+        return {"name": "OpenTab", "arguments": {"title": title}}
+
     def _handle_offer_issue_report(
         self,
         tool_args,
@@ -846,6 +867,15 @@ class Orchestrator:
                 "user_requested": bool(tool_args.get("user_requested", False)),
             },
         }
+
+    def _optional_section(self, skill_name: str) -> str:
+        """A skill appended to the orchestrate prompt, or nothing if it's absent.
+
+        Appended after the domains with a blank line, like the plugin views, so
+        the prompt without it is unchanged and the large prefix stays cached.
+        """
+        skill = self.skills.get(skill_name)
+        return "\n\n" + skill.instructions.strip() if skill else ""
 
     def _plugin_views_prompt(self, plugin_tools: Sequence["PluginTool"]) -> str:
         """The orchestrate prompt's section on plugin views; empty without any.
@@ -879,12 +909,14 @@ class Orchestrator:
         filters: list[dict],
         issue_reporting: bool = False,
         plugin_tools: Sequence["PluginTool"] = (),
+        tabs: bool = False,
     ):
         # Plugin views go last, so the built-in tools stay a cached prefix.
         plugin_defs = [model_tool(t) for t in plugin_tools]
         tools = [
             *self.tools,
             *([OFFER_ISSUE_REPORT_TOOL] if issue_reporting else []),
+            *([OPEN_TAB_TOOL] if tabs else []),
             *plugin_defs,
         ]
         # The handlers below each read the history afresh, so a chart revealed
@@ -907,6 +939,7 @@ class Orchestrator:
                 "data_domains": simplify_data_domains(data_domains),
                 "current_filters": describe_filters(filters),
                 "plugin_views": self._plugin_views_prompt(plugin_tools),
+                "tabs": self._optional_section("tabs") if tabs else "",
             },
         )
         msgs.insert(0, {"role": "system", "content": rendered})
@@ -1011,6 +1044,7 @@ class Orchestrator:
                 self._handle_filter_data, current_filters=filters
             ),
             "OfferIssueReport": self._handle_offer_issue_report,
+            "OpenTab": self._handle_open_tab,
         }
         plugin_names = set()
         for t in plugin_tools:
@@ -1074,9 +1108,19 @@ class Orchestrator:
                 has_explain = True
             elif tool_name == "OfferIssueReport":
                 has_issue_report = True
+            # OpenTab is not an outcome of its own: the choice is what goes in
+            # the new tab.
 
         if unreadable and not tool_calls:
             return [build_rebuff_toolcall(_UNREADABLE_REPLY_MESSAGE)], "rebuff"
+
+        # A tab change applies to the whole reply, so the kept OpenTab leads and
+        # a second one is dropped: one fork per reply.
+        open_tabs = [c for c in tool_calls if c.get("name") == "OpenTab"]
+        if open_tabs:
+            if len(open_tabs) > 1:
+                logger.warning("dropped %d extra OpenTab call(s)", len(open_tabs) - 1)
+            tool_calls = [open_tabs[0], *(c for c in tool_calls if c.get("name") != "OpenTab")]
 
         # Derive orchestrator_choice for backward compatibility
         if has_explain:

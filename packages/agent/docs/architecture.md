@@ -23,7 +23,7 @@ client gets back. Code references are to `packages/agent/src/udiagent/`.
 ## A request, end to end
 
 ```
-POST /v1/yac/completions  {messages, dataSchema, dataDomains, filters}
+POST /v1/yac/completions  {messages, dataSchema, dataDomains, filters, pluginTools?, tabs?}
   → Orchestrator.run()
     → routing call: the model picks one or more tools
       ↺ ListFieldValues / GetVisualizationSpec answer themselves and loop
@@ -52,6 +52,8 @@ POST /v1/yac/completions  {messages, dataSchema, dataDomains, filters}
 | `ClarifyVariable`     | Adds each candidate field's type and description from the schema                                          | `ClarifyVariable` with candidates to pick |
 | `Rebuff`              | Explains why the request can't be served and suggests what can                                            | `Rebuff` with a message and suggestions   |
 | `OfferIssueReport`    | Offered only when the client supports issue reports and the server records them ([below](#issue-reports)) | `OfferIssueReport` with a draft summary   |
+| `OpenTab`             | Offered only when the client has tabs; kept first, at most once ([below](#tabs))                          | `OpenTab` with a title                    |
+| A plugin view         | Checks the arguments against the plugin's schema, retrying ([below](#plugin-views))                       | The call unexecuted, `meta.plugin: true`  |
 
 The model may pick several tools in one turn, for example a filter and a chart.
 The response is a JSON list of `{name, arguments, meta?}` objects, one per
@@ -171,6 +173,44 @@ requests reverse-engineer the template call, and the model misread derived
 columns as options to set. When a question needs the full spec, the model calls
 `GetVisualizationSpec(chart_id)`. That chart's spec then stays in view for the
 rest of the turn.
+
+## Plugin views
+
+A host app can add views to the chat through plugins: separate frontend
+packages, such as `udi-chronicle`'s patient timelines, that the chat renders
+itself. Each plugin declares its tools on the client, and the chat sends them
+with every request as `pluginTools` (`udiagent/plugins.py`).
+
+- **Offering.** The tools are appended after the built-in ones, so the cached
+  prefix holds, and the `orchestrate` prompt gains a short section naming them
+  (`plugin_views.md`). A request without plugins gets the prompt byte for byte
+  as before.
+- **Checking.** A call's arguments are validated against the declared JSON
+  Schema. Arguments that don't fit go back to the model with every rejection
+  replayed, offering only that tool, as in the filter step. After three tries the
+  reply is a `FreeTextExplain` naming the problems.
+- **Returning.** A valid call is returned unexecuted with `meta.plugin: true`.
+  The server never runs plugin code.
+- **Splits.** A tool declared with `split: true` gets an optional `split_by`
+  argument (`{entity, field, grouping?}`), checked against the schema and the
+  column values the same way as a stratified chart's grouping (at most 10
+  groups). The client turns it into one cohort per group, so plugins never
+  implement splitting.
+
+A plugin's schema is evaluated on the server, so the request boundary refuses
+remote `$ref`s (jsonschema would fetch them, an SSRF), `$id`, regular
+expressions (`pattern`, `patternProperties`) and deep nesting. Tool
+descriptions reach the model as trusted text: hosts should vet the plugins they
+install the way they vet code.
+
+## Tabs
+
+When the client sends `tabs: true`, the model may call `OpenTab {title}`. The
+client forks the current tab (its filters and its conversation) and puts the
+rest of the reply there. The agent never addresses another existing tab; each
+tab is its own session, and only the active one's history and filters come with
+a request. The server keeps no tab state: it only puts the kept `OpenTab` first
+and drops any second one.
 
 ## Issue reports
 
