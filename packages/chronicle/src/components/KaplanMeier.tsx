@@ -20,7 +20,7 @@ import {
   type Endpoint,
   type KmCurve,
 } from '../story/km';
-import { ARMS, ARM_COHORT_LABEL } from '../story/arms';
+import type { Arm } from '../story/arms';
 import { MultiPatient } from './MultiPatient';
 import { stretchTransform, useSettled, useTimeZoom } from './useTimeZoom';
 import { Legend } from './Legend';
@@ -44,6 +44,11 @@ import { Legend } from './Legend';
 
 interface Props {
   profiles: PatientProfile[];
+  /** Cohorts to compare; with two or more, the view opens on them. */
+  arms: Arm[];
+  /** What the cohorts are split by, for the caption. */
+  armsLabel: string;
+  initialEndpoint?: Endpoint;
   focalId: string;
   onFocus: (id: string) => void;
   onAnchor: (a: AnchorId) => void;
@@ -136,13 +141,23 @@ function richestIn(members: PatientProfile[], anchor: AnchorId): string | null {
   return pool[0]?.id ?? null;
 }
 
-export function KaplanMeier({ profiles, focalId, onFocus, onAnchor, onOpenSingle }: Props) {
+export function KaplanMeier({
+  profiles,
+  arms,
+  armsLabel,
+  initialEndpoint = 'os',
+  focalId,
+  onFocus,
+  onAnchor,
+  onOpenSingle,
+}: Props) {
   const holder = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const layerRef = useRef<SVGGElement | null>(null);
   const [width, setWidth] = useState(1100);
-  const [mode, setMode] = useState<Mode>('arm');
-  const [endpoint, setEndpoint] = useState<Endpoint>('os');
+  const hasArms = arms.length >= 2;
+  const [mode, setMode] = useState<Mode>(hasArms ? 'arm' : 'diagnosis');
+  const [endpoint, setEndpoint] = useState<Endpoint>(initialEndpoint);
   // OS/EFS conventionally start at diagnosis, so the tab opens there; a change here still flows back to the app
   const [anchor, setAnchorLocal] = useState<AnchorId>('diagnosis');
   const setAnchor = (a: AnchorId) => {
@@ -212,7 +227,7 @@ export function KaplanMeier({ profiles, focalId, onFocus, onAnchor, onOpenSingle
   // ── diagnosis / arm modes: one curve and one panel per group
   const groups: Group[] = useMemo(() => {
     if (mode === 'arm')
-      return ARMS.map((a) => ({
+      return arms.map((a) => ({
         key: a.key,
         short: a.short,
         long: a.label,
@@ -229,7 +244,7 @@ export function KaplanMeier({ profiles, focalId, onFocus, onAnchor, onOpenSingle
         color: groupStyle(g).color,
         members: profiles.filter((p) => p.diagnosisCohort === g),
       }));
-  }, [profiles, mode]);
+  }, [profiles, mode, arms]);
   const groupCurves = useMemo(
     () =>
       Object.fromEntries(
@@ -560,7 +575,7 @@ export function KaplanMeier({ profiles, focalId, onFocus, onAnchor, onOpenSingle
           <label>
             curves
             <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
-              <option value="arm">methotrexate vs non-</option>
+              {hasArms && <option value="arm">by {armsLabel}</option>}
               <option value="diagnosis">medulloblastoma vs ATRT</option>
               <option value="roster">single cohort</option>
             </select>
@@ -606,7 +621,7 @@ export function KaplanMeier({ profiles, focalId, onFocus, onAnchor, onOpenSingle
           )}
           {tight && (
             <span className="km-caption">
-              {isArm ? `${ARM_COHORT_LABEL} · ` : ''}
+              {isArm ? `${armsLabel} · ` : ''}
               {ENDPOINT_LABEL[endpoint]} from {anchorLabel(anchor)}
             </span>
           )}

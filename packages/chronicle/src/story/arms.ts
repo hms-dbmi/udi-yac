@@ -1,13 +1,6 @@
 /**
- * Treatment-arm groups for the survival comparison, hard-coded for the prototype.
- *
- * Source: the full dataset filtered to CNS integrated diagnosis =
- * "Medulloblastoma, Group 3", then split on protocol_and_arm:
- *   · methotrexate     — ACNS0334: Regimen B
- *   · non-methotrexate — ACNS0334: Regimen A, PBTC026, CCG-99703
- *
- * C8776050 (methotrexate) is in the source list but absent from the local
- * pcx_30 drop; it is kept here so the count against the source stays honest.
+ * Survival comparison groups: the cohorts a host passes in (a plugin's split
+ * cohorts, say), each drawn as one curve with its patients beneath.
  */
 
 export interface Arm {
@@ -18,54 +11,23 @@ export interface Arm {
   ids: string[];
 }
 
-export const ARMS: Arm[] = [
-  {
-    key: 'mtx',
-    label: 'Methotrexate · ACNS0334 Regimen B',
-    short: 'MTX',
-    color: '#3d5f94',
-    ids: [
-      'C105042',
-      'C2488167',
-      'C3943503',
-      'C4034523',
-      'C4093563',
-      'C4234644',
-      'C5623560',
-      'C602700',
-      'C6512727',
-      'C7093902',
-      'C7457490',
-      'C7596111',
-      'C8432019',
-      'C8776050',
-      'C923607',
-    ],
-  },
-  {
-    key: 'no-mtx',
-    label: 'No methotrexate · ACNS0334 Regimen A, PBTC026, CCG-99703',
-    short: 'no MTX',
-    color: '#a3456f',
-    ids: [
-      'C1010076',
-      'C146247',
-      'C18081',
-      'C2786688',
-      'C30135',
-      'C303810',
-      'C3406239',
-      'C3418416',
-      'C3445845',
-      'C3519645',
-      'C647349',
-      'C698517',
-      'C701469',
-      'C81918',
-      'C8432142',
-      'C973545',
-    ],
-  },
-];
+/** A cohort to show: who is in it, and optionally its color. */
+export interface ChronicleCohort {
+  key: string;
+  label: string;
+  keys: readonly string[];
+  color?: string;
+}
 
-export const ARM_COHORT_LABEL = 'Medulloblastoma, Group 3';
+/** Distinguishable curve colors for cohorts that bring none. */
+const COHORT_COLORS = ['#3d5f94', '#a3456f', '#3f7a52', '#b0712a', '#6b4f9c', '#2f7f86'];
+
+export function cohortArms(cohorts: readonly ChronicleCohort[]): Arm[] {
+  return cohorts.map((c, i) => ({
+    key: c.key,
+    label: c.label,
+    short: c.label.length > 14 ? `${c.label.slice(0, 13)}…` : c.label,
+    color: c.color ?? COHORT_COLORS[i % COHORT_COLORS.length],
+    ids: [...c.keys],
+  }));
+}
