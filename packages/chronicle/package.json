@@ -19,7 +19,8 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/udi-chronicle.js"
-    }
+    },
+    "./style.css": "./dist/udi-chronicle.css"
   },
   "files": [
     "dist",
@@ -35,7 +36,8 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:css": "node test/no-global-css-leaks.mjs"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx,json,css,md,html,yaml,yml}": "prettier --write"
@@ -46,6 +48,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@fontsource/architects-daughter": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
     "@microsoft/api-extractor": "^7.60.1",
     "@types/node": "^24.19.1",
     "@types/papaparse": "^5.3.15",
