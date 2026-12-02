@@ -12,6 +12,7 @@ import {
   useConversationStore,
   useGlobalStore,
   useTabsStore,
+  PluginsProvider,
 } from '@/app/UDIChatContext';
 import { useChatApi } from './useChatApi';
 
@@ -239,5 +240,44 @@ describe('useChatApi and dashboard tabs', () => {
     expect(asked.getState().messages.map((m) => m.role)).toEqual(['user']);
     expect(result.current.api.error).toBeNull();
     expect(result.current.api.isLoading).toBe(false);
+  });
+});
+
+describe('useChatApi and plugin calls', () => {
+  it('puts a plugin call on the dashboard of the tab the reply lands in', async () => {
+    stubFetch(
+      json([{ name: 'chronicle_timeline', arguments: { view: 'multi' }, meta: { plugin: true } }]),
+    );
+    const plugins = [
+      {
+        id: 'chronicle',
+        label: 'Patient timelines',
+        placement: 'card' as const,
+        subject: 'Patient',
+        tools: [{ name: 'chronicle_timeline', description: 'x', parameters: { type: 'object' } }],
+        Component: () => null,
+      },
+    ];
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <UDIChatProvider>
+        <PluginsProvider plugins={plugins}>{children}</PluginsProvider>
+      </UDIChatProvider>
+    );
+    const { result } = renderHook(
+      () => ({
+        api: useChatApi({ apiBaseUrl: '/api/yac' }),
+        conversation: useConversationStore(),
+        tabs: useTabsStore(),
+      }),
+      { wrapper },
+    );
+    result.current.conversation.getState().addMessage({ role: 'user', content: 'timelines' });
+    await act(() => result.current.api.retryLastUserMessage());
+    const dashboard = result.current.tabs.getState().getActiveTab().dashboard.getState();
+    expect(dashboard.pluginCards.get('1-0')).toEqual({
+      tool: 'chronicle_timeline',
+      args: { view: 'multi' },
+      placement: 'card',
+    });
   });
 });

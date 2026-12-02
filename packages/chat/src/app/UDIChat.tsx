@@ -8,8 +8,7 @@ import {
   type RefObject,
 } from 'react';
 import { Sparkles } from 'lucide-react';
-import { queryData, UDIToolkitProvider, type RecordUrlFn } from 'udi-toolkit/react';
-import type { DataTransformation } from 'udi-toolkit';
+import { UDIToolkitProvider, type RecordUrlFn } from 'udi-toolkit/react';
 import { useThemePalette } from './useThemePalette';
 import {
   UDIChatProvider,
@@ -41,15 +40,16 @@ import {
   useTracker,
   TabStoresProvider,
 } from '@/app/UDIChatContext';
-import { DataOverviewPanel, joinDataPath } from '@/features/data-package';
+import { DataOverviewPanel } from '@/features/data-package';
 import { Button } from '@/components/ui/button';
 import {
   extractAllUdiSpecsFromMessage,
+  filteredKeys,
   HOST_FILTER_PREFIX,
   IssueReportDialog,
   TabStrip,
+  tabFilters,
   useActiveFilters,
-  withLinkedSelections,
   type TemplateProvenance,
   type UDIFilter,
 } from '@/features/dashboard';
@@ -367,14 +367,13 @@ function UDIChatInner({
       );
       return;
     }
-    const dashboard = dashboardStore.getState();
-    const named = dashboard.getNamedFilters(
-      dashboard.getFilterIds(dataFiltersStore, dataPackageStore),
-      cohortEntity,
-      dataFiltersStore,
-      dataPackageStore,
-    ) as DataTransformation[];
-    if (named.length === 0) {
+    const stores = {
+      dashboard: dashboardStore,
+      dataFilters: dataFiltersStore,
+      dataPackage: dataPackageStore,
+    };
+    const filters = tabFilters(stores, cohortEntity);
+    if (filters.length === 0) {
       report(null);
       return;
     }
@@ -382,27 +381,10 @@ function UDIChatInner({
     // ponytail: a fixed 300ms debounce, so a brush drag runs one query, not
     // one a frame; make it a prop if a host needs the cohort live.
     const timer = setTimeout(() => {
-      queryData(
-        {
-          source: {
-            name: cohortEntity,
-            source: joinDataPath(dataPackage['udi:path'], resource.path),
-          },
-          transformation: [...named, { groupby: fields }, { rollup: { n: { op: 'count' } } }],
-        },
-        withLinkedSelections(
-          dataFiltersStore.getState().dataSelections,
-          dataPackageStore.getState().dimensionLinks,
-          dataFiltersStore.getState().filterScopes,
-        ),
-        // Explicit: left out, it runs the unfiltered pass as well.
-        { displayDataOnly: true, scope },
-      )
-        .then((result) => {
-          if (stale || !result) return;
-          const keys = (result.displayData as Record<string, unknown>[]).map((row) =>
-            Object.fromEntries(fields.map((f) => [f, row[f]])),
-          );
+      filteredKeys(stores, scope, cohortEntity, fields, filters)
+        .then((rows) => {
+          if (stale || !rows) return;
+          const keys = rows.map((row) => Object.fromEntries(fields.map((f) => [f, row[f]])));
           report({ entity: cohortEntity, keys });
         })
         .catch((err) => console.error('UDIChat: cohort query failed', err));
