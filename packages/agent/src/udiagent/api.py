@@ -257,6 +257,9 @@ def completions(
             session_id=session_id,
             filters=request.filters,
             issue_reporting=request.issueReporting and agent.langfuse_enabled,
+            # Only when present, so an orchestrator subclass written before
+            # plugin tools existed keeps working for clients that send none.
+            **({"plugin_tools": request.pluginTools} if request.pluginTools else {}),
         )
     except BudgetExceededError as exc:
         rebuff = build_rebuff_toolcall(exc.message, reason="budget_exceeded")
