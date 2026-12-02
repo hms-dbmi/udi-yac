@@ -6,7 +6,8 @@ import { searchFor, selectFromSearch, type CatalogPackage } from '../lib/catalog
 
 const PACKAGES: CatalogPackage[] = catalog.packages;
 // Typed, so a typecheck of this file is where chronicle's structural plugin
-// type is held to udi-yac's. Module level: `plugins` wants a stable array.
+// type is held to udi-yac's (tsconfig.plugins.json, run by ci-site.yml).
+// Module level: `plugins` wants a stable array.
 const CHRONICLE: readonly UDIPlugin[] = [chroniclePlugin];
 const BASE = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 
