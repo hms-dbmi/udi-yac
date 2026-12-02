@@ -1,0 +1,6 @@
+{
+  // AppShell and what it imports, in CI (ci-site.yml): the check that holds
+  // udi-chronicle's structurally typed plugin to udi-yac's UDIPlugin.
+  "extends": "./tsconfig.json",
+  "include": [".astro/types.d.ts", "src/components/AppShell.tsx"]
+}
