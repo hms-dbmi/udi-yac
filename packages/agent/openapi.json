@@ -849,6 +849,42 @@
         ],
         "title": "MetadataResponse"
       },
+      "PluginTool": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The tool name the model calls, unique and not a built-in tool's name (compared case-insensitively). Letters, digits, `_` and `-`; starts with a letter; at most 64 characters."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Description",
+            "description": "What the view shows, for the model. Treated as trusted text, like code: hosts should vet the plugins they install."
+          },
+          "parameters": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Parameters",
+            "description": "JSON Schema (draft 2020-12) for the arguments, with `\"type\": \"object\"`. No `$id`, `pattern`, `patternProperties` or remote `$ref`; may not declare `split_by`."
+          },
+          "split": {
+            "type": "boolean",
+            "title": "Split",
+            "description": "The view compares cohorts: the agent adds the standard `split_by` argument (`{entity, field, grouping?}`), and the client turns it into one cohort per group.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "parameters"
+        ],
+        "title": "PluginTool",
+        "description": "A view a host plugin adds to the chat, declared by the client."
+      },
       "QueryResponse": {
         "properties": {
           "results": {
@@ -991,6 +1027,16 @@
             "title": "Issuereporting",
             "description": "The client can send issue reports, so the agent may offer one. Honored only when the server records them (LangFuse configured).",
             "default": false
+          },
+          "pluginTools": {
+            "items": {
+              "$ref": "#/components/schemas/PluginTool"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Plugintools",
+            "description": "Views the host's plugins add, offered to the model next to the built-in tools. A call to one comes back unexecuted, with `meta.plugin: true`, for the client to render.",
+            "default": []
           }
         },
         "type": "object",
