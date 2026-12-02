@@ -48,6 +48,21 @@ describe('splitCohorts', () => {
     ]);
   });
 
+  it('orders values as the charts do, whatever order the rows come in', () => {
+    const rows = ['Unknown', 'Male', 'Stage 10', 'Female', 'Stage 2'].map((value, i) => ({
+      key: String(i),
+      value,
+    }));
+    const cohorts = splitCohorts(rows, null, new Set(['0', '1', '2', '3', '4']), 'Patient');
+    expect(cohorts.map((c) => c.label)).toEqual([
+      'Female',
+      'Male',
+      'Stage 2',
+      'Stage 10',
+      'Unknown',
+    ]);
+  });
+
   it('follows the grouping order and drops empty strata', () => {
     const grouping: Grouping = {
       type: 'nominal',

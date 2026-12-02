@@ -130,13 +130,15 @@ export async function resolveCohorts(
     .filter((v) => v != null)
     .map(String);
   if (!splitBy) return [{ id: 'all', label: 'All', entity: subject, keys }];
-  return splitByColumn(stores, scope, subject, key, new Set(keys), splitBy);
+  return splitByColumn(stores, subject, key, new Set(keys), splitBy);
 }
 
-/** The (subject key, value) pairs of the split column, unfiltered, then cut. */
+/**
+ * The (subject key, value) pairs of the split column, unfiltered (so in the
+ * default scope, cached once for every tab), then cut.
+ */
 async function splitByColumn(
   stores: TabStores,
-  scope: string,
   subject: string,
   subjectKey: string,
   keep: Set<string>,
@@ -159,7 +161,7 @@ async function splitByColumn(
       ],
     },
     undefined,
-    { displayDataOnly: true, scope },
+    { displayDataOnly: true },
   );
   const rows = (result?.displayData as Row[] | undefined) ?? [];
   const grouping = parseGrouping(splitBy.grouping as Parameters<typeof parseGrouping>[0]);

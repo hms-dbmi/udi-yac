@@ -2,8 +2,10 @@ import type { UDIPluginCohort } from '@/types/plugins';
 import { groupingLabels, stratumLabel, type Grouping } from './grouping';
 
 /**
- * Cohorts from (subject key, split value) pairs: one per stratum, in the
- * grouping's order (else first-seen order), keeping only subjects in `keep`.
+ * Cohorts from (subject key, split value) pairs: one per stratum, keeping only
+ * subjects in `keep`. In the grouping's order, else in the toolkit's category
+ * order (alphabetical, numbers by value), so a cohort's color matches its
+ * value's color in the charts.
  */
 // ponytail: a subject with several values on a one-to-many table lands in
 // several cohorts; reduce per subject first (as GROUPTAG does) if a plugin
@@ -23,7 +25,9 @@ export function splitCohorts(
     if (!byLabel.has(label)) byLabel.set(label, new Set());
     byLabel.get(label)!.add(key);
   }
-  return [...byLabel]
+  const strata = [...byLabel];
+  if (!grouping) strata.sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
+  return strata
     .filter(([, keys]) => keys.size > 0)
     .map(([label, keys]) => ({ id: label, label, entity, keys: [...keys] }));
 }
