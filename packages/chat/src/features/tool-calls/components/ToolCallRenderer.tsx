@@ -5,6 +5,7 @@ import { RebuffNotice } from './RebuffNotice';
 import { VisualizationCard } from './VisualizationCard';
 import { FilterComponent } from './FilterComponent';
 import { IssueReportOffer } from './IssueReportOffer';
+import { OpenTabNotice } from './OpenTabNotice';
 import type { UDIGrammar } from 'udi-toolkit/react';
 import { Badge } from '@/components/ui/badge';
 
@@ -56,6 +57,11 @@ export function ToolCallRenderer({
     case 'FilterData': {
       if (message) return <FilterComponent message={message} toolCallIndex={toolCallIndex} />;
       return <Badge variant="secondary">Filter</Badge>;
+    }
+    case 'OpenTab': {
+      const title = typeof args.title === 'string' ? args.title : 'New tab';
+      const tabId = typeof toolCall.meta?.tabId === 'string' ? toolCall.meta.tabId : undefined;
+      return <OpenTabNotice title={title} tabId={tabId} />;
     }
     case 'OfferIssueReport': {
       const offerArgs = args as unknown as OfferIssueReportArgs;

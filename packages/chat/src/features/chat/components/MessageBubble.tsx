@@ -26,6 +26,7 @@ const TOOL_CALL_LABELS: Record<string, string> = {
   Rebuff: 'Notice',
   FilterData: 'Filter',
   OfferIssueReport: 'Report an issue',
+  OpenTab: 'New tab',
 };
 
 export function MessageBubble({ message, messageIndex, onSelectSuggestion }: MessageBubbleProps) {

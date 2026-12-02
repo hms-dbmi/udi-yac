@@ -47,6 +47,7 @@ import {
   extractAllUdiSpecsFromMessage,
   HOST_FILTER_PREFIX,
   IssueReportDialog,
+  TabStrip,
   useActiveFilters,
   withLinkedSelections,
   type TemplateProvenance,
@@ -445,6 +446,7 @@ function UDIChatInner({
     openAiKey: apiKey.openAiKey ?? undefined,
     issueReporting: issueReporting === true,
     pluginTools,
+    tabs: true,
   };
 
   return (
@@ -531,28 +533,31 @@ function UDIChatInner({
           </div>
         </div>
       )}
-      <div className="udi:relative udi:flex-1 udi:min-w-0 udi:overflow-hidden">
-        {/* The recently used tabs stay mounted, hidden, so switching back keeps
+      <div className="udi:relative udi:flex udi:flex-1 udi:min-w-0 udi:flex-col udi:overflow-hidden">
+        <TabStrip />
+        <div className="udi:relative udi:min-h-0 udi:flex-1">
+          {/* The recently used tabs stay mounted, hidden, so switching back keeps
             each chart's and plugin's on-screen state; older tabs unmount and
             keep only their session. Each reads its own tab's stores, and its
             charts their own selection scope. */}
-        {tabs
-          .filter((t) => mountedTabs.includes(t.id))
-          .map((t) => (
-            <div
-              key={t.id}
-              className="udi:absolute udi:inset-0"
-              // Hidden, not display:none: a hidden tab keeps its size, so its
-              // grid's auto column count and its charts' widths never measure
-              // 0px and repack. `inert` takes it out of focus and the a11y tree.
-              style={t.id === activeTabId ? undefined : { visibility: 'hidden' }}
-              inert={t.id !== activeTabId}
-            >
-              <TabStoresProvider tabId={t.id}>
-                <DashboardPanel seeding={seeding} />
-              </TabStoresProvider>
-            </div>
-          ))}
+          {tabs
+            .filter((t) => mountedTabs.includes(t.id))
+            .map((t) => (
+              <div
+                key={t.id}
+                className="udi:absolute udi:inset-0"
+                // Hidden, not display:none: a hidden tab keeps its size, so its
+                // grid's auto column count and its charts' widths never measure
+                // 0px and repack. `inert` takes it out of focus and the a11y tree.
+                style={t.id === activeTabId ? undefined : { visibility: 'hidden' }}
+                inert={t.id !== activeTabId}
+              >
+                <TabStoresProvider tabId={t.id}>
+                  <DashboardPanel seeding={seeding} />
+                </TabStoresProvider>
+              </div>
+            ))}
+        </div>
         {readOnly && !readOnlyLocked && <ExploreDataButton onClick={exitReadOnly} />}
       </div>
       {issueReporting && <IssueReportDialog />}

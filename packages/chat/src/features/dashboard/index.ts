@@ -80,6 +80,8 @@ export {
 
 export { useActiveFilters, selectFilters, type ActiveFilter } from './hooks/useFilterChips';
 export { agentFilterState, type AgentFilterEntry } from './utils/agentFilterState';
+export { openReplyTab } from './utils/replyTabs';
+export { TabStrip } from './components/TabStrip';
 
 export type {
   DownloadAction,
