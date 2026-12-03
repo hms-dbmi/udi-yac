@@ -14,15 +14,12 @@ name: Release udi-chronicle
 # Independent of udi-yac releases: udi-chronicle has no runtime dependency on
 # udi-yac (its plugin type is structural), so either can be published first.
 #
-# First publish of the package name, once: npm trusted publishing is set up on
-# an existing package's settings page, so an empty placeholder goes first.
-#   1. By hand, publish udi-chronicle 0.0.1 from a directory holding only a
-#      package.json (name, version 0.0.1, MIT, this repository) and a README
-#      saying it is a placeholder: npm publish --access public
-#   2. On npmjs.com, in udi-chronicle's settings, add this repository and
-#      release-chronicle.yml as its trusted publisher.
-#   3. Release 0.1.0 with the tag, as above.
-#   4. npm deprecate udi-chronicle@0.0.1 "Placeholder. Use 0.1.0 or later."
+# The package name was claimed by hand with an empty placeholder,
+# udi-chronicle@0.0.0-stage: npm sets up a trusted publisher on an existing
+# package's settings page, so the package had to exist before this workflow
+# could publish it. This repository and release-chronicle.yml are now its
+# trusted publisher. What is left, once, after 0.1.0 is out:
+#   npm deprecate udi-chronicle@0.0.0-stage "Placeholder. Use 0.1.0 or later."
 #
 # The filename is load-bearing — npm trusted publishing (OIDC) is bound to this
 # repository *and* this workflow filename. Renaming it breaks publishing.
