@@ -77,8 +77,8 @@ export interface UDIChatConfig {
    */
   downloadActions?: readonly DownloadAction[];
   /**
-   * Override the visible label on the Download dropdown trigger. Defaults
-   * to "Download Data". Useful when consumers want product-specific
+   * Override the heading of the downloads in the dashboard's Share menu.
+   * Defaults to "Download Data". Useful when consumers want product-specific
    * wording (e.g. "Export", "Download Cohort").
    */
   downloadButtonLabel?: string;

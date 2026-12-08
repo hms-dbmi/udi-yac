@@ -12,7 +12,7 @@
  * in jsdom.
  */
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import type { DataPackage } from '@/types/dataPackage';
 import userEvent from '@testing-library/user-event';
 
@@ -46,20 +46,20 @@ const config = {
 describe('UDIChat — read-only shell', () => {
   it('renders the chat pane normally', () => {
     render(<UDIChat {...config} />);
-    expect(screen.getByRole('heading', { name: 'Chat' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Explore Data' })).toBeNull();
   });
 
   it('hides the chat and the top bar in read-only mode', () => {
     render(<UDIChat {...config} readOnly />);
-    expect(screen.queryByRole('heading', { name: 'Chat' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Download Data/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Dashboard' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Explore Data' })).toBeTruthy();
   });
 
   it('UDIDashboard is UDIChat already in read-only', () => {
     render(<UDIDashboard {...config} />);
-    expect(screen.queryByRole('heading', { name: 'Chat' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Dashboard' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Explore Data' })).toBeTruthy();
   });
 
@@ -69,14 +69,14 @@ describe('UDIChat — read-only shell', () => {
 
     await user.click(screen.getByRole('button', { name: 'Explore Data' }));
 
-    expect(screen.getByRole('heading', { name: 'Chat' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Explore Data' })).toBeNull();
-    expect(screen.getByRole('button', { name: /Download Data/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Share' })).toBeTruthy();
   });
 
   it('offers no way out when locked', () => {
     render(<UDIChat {...config} readOnly="locked" />);
-    expect(screen.queryByRole('heading', { name: 'Chat' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Dashboard' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Explore Data' })).toBeNull();
   });
 });
@@ -88,11 +88,11 @@ describe('UDIChat — host switching read-only', () => {
     const { rerender } = render(<UDIChat {...config} readOnly />);
 
     rerender(<UDIChat {...config} readOnly={false} />);
-    expect(screen.getByRole('heading', { name: 'Chat' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Explore Data' })).toBeNull();
 
     rerender(<UDIChat {...config} readOnly />);
-    expect(screen.queryByRole('heading', { name: 'Chat' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Dashboard' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Explore Data' })).toBeTruthy();
   });
 
@@ -107,15 +107,15 @@ describe('UDIChat — host switching read-only', () => {
 
     expect(onReadOnlyChange).toHaveBeenCalledExactlyOnceWith(false);
     // Controlled: still read-only until the host says otherwise.
-    expect(screen.queryByRole('heading', { name: 'Chat' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Dashboard' })).toBeNull();
     rerender(<UDIChat {...config} readOnly={false} onReadOnlyChange={onReadOnlyChange} />);
-    expect(screen.getByRole('heading', { name: 'Chat' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeTruthy();
   });
 
   it('lets the host out of a lock the user cannot leave', () => {
     const { rerender } = render(<UDIChat {...config} readOnly="locked" />);
     rerender(<UDIChat {...config} readOnly={false} />);
-    expect(screen.getByRole('heading', { name: 'Chat' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeTruthy();
   });
 
   it('keeps a draft through a round trip to read-only', async () => {
@@ -234,7 +234,7 @@ describe('UDIChat — initialSession', () => {
 
     await user.click(screen.getByRole('button', { name: 'Explore Data' }));
 
-    expect(screen.getByRole('heading', { name: 'Chat' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeTruthy();
     expect(screen.queryByText('donors by sex')).toBeNull();
     expect(screen.getByText('Seeded cohort')).toBeTruthy();
     // Its message is hidden, so there is nothing for the card to jump to.
@@ -327,9 +327,9 @@ describe('UDIChat — initialSession', () => {
 });
 
 describe('UDIChat — issue reporting', () => {
-  const openSessionMenu = () => userEvent.click(screen.getByRole('button', { name: /Session/ }));
+  const openSessionMenu = () => userEvent.click(screen.getByRole('button', { name: 'Share' }));
 
-  it('is in the Session menu when the host switches it on', async () => {
+  it('is in the Share menu when the host switches it on', async () => {
     render(<UDIChat {...config} issueReporting />);
     await openSessionMenu();
     expect(await screen.findByRole('menuitem', { name: /Report an issue/ })).toBeTruthy();
@@ -350,85 +350,32 @@ describe('UDIChat — issue reporting', () => {
   });
 });
 
-describe('UDIChat — folded top bar', () => {
-  it('folds the controls into one menu that still reaches every action', async () => {
-    // jsdom's row is 0 px wide, so any measured width overflows it.
-    const rect = vi
-      .spyOn(Element.prototype, 'getBoundingClientRect')
-      .mockReturnValue(new DOMRect(0, 0, 100, 20));
+describe('UDIChat — shell', () => {
+  it('holds the session and download actions in the Share menu', async () => {
     const user = userEvent.setup();
-    render(<UDIChat {...config} issueReporting />);
-    expect(screen.queryByRole('button', { name: /Session/ })).toBeNull();
-
-    await user.click(screen.getByRole('button', { name: 'Dashboard options' }));
-    expect(screen.getByText('Columns')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Export session/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Download Raw Data/ })).toBeTruthy();
-
-    // The report dialog lives outside the popover, so closing it is no loss.
-    await user.click(screen.getByRole('button', { name: /Report an issue/ }));
-    expect(await screen.findByRole('dialog', { name: 'Report an issue' })).toBeTruthy();
-    rect.mockRestore();
+    render(<UDIChat {...config} />);
+    await user.click(screen.getByRole('button', { name: 'Share' }));
+    expect(await screen.findByRole('menuitem', { name: /Export session/ })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: /Download Raw Data/ })).toBeTruthy();
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-  });
+  it('lists every tab under All Chats and switches to the one chosen', async () => {
+    const user = userEvent.setup();
+    render(<UDIChat {...config} />);
+    await user.click(screen.getByRole('button', { name: 'New tab' }));
+    expect(screen.getByRole('heading', { name: 'New tab' })).toBeTruthy();
 
-  /** A 100 px chip beside controls 300 px wide, or 30 px folded, in a row
-   *  `rowWidth` wide. Returns a way to report a resize, since jsdom has none. */
-  function layout(rowWidth: number) {
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(rowWidth);
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
-      this: Element,
-    ) {
-      const width = this.matches('[aria-label$="Open data overview."]')
-        ? 100
-        : this.querySelector('[aria-label="Dashboard options"]')
-          ? 30
-          : this.querySelector('[aria-label="Display settings"]')
-            ? 300
-            : 0;
-      return new DOMRect(0, 0, width, 20);
-    });
-    const watched: [ResizeObserverCallback, Element][] = [];
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        callback: ResizeObserverCallback;
-        constructor(callback: ResizeObserverCallback) {
-          this.callback = callback;
-        }
-        observe(target: Element) {
-          watched.push([this.callback, target]);
-        }
-        unobserve() {}
-        disconnect() {}
-      },
-    );
-    return (target: Element) =>
-      act(() =>
-        watched.filter(([, t]) => t === target).forEach(([cb]) => cb([], {} as ResizeObserver)),
-      );
-  }
-
-  it.each([
-    [500, { folded: false, compact: false }],
-    [200, { folded: true, compact: false }],
-    [100, { folded: true, compact: true }],
-  ])('in a %i px row, shrinks only as far as it must', async (rowWidth, expected) => {
-    const resize = layout(rowWidth);
-    render(<UDIChat {...seedConfig} />);
-    const chip = await screen.findByRole('button', { name: /^Donors:/ });
-    // The chip arrived after the header first measured itself.
-    resize(chip.parentElement!.parentElement!);
-
-    expect({
-      folded: screen.queryByRole('button', { name: 'Dashboard options' }) !== null,
-      // A compact chip holds its label itself; a full one gives it a line of its own.
-      compact: within(chip).getByText('Donors') === chip,
-    }).toEqual(expected);
+    await user.click(screen.getByRole('button', { name: /All Chats/ }));
+    const list = screen.getByRole('list');
+    expect(
+      within(list)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['DashboardNo questions yet', 'New tabNo questions yet']);
+    await user.click(within(list).getByRole('button', { name: /^Dashboard/ }));
+    expect(screen.queryByRole('heading', { name: 'All Chats' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeTruthy();
+    expect(screen.getByRole('tab', { selected: true }).textContent).toBe('Dashboard');
   });
 });
 

@@ -276,6 +276,7 @@ describe('DashboardCard — a chart that fails to draw', () => {
         onQuotaRebuff={() => {}}
         onNormalResponse={() => {}}
         onConsumePendingRetry={() => {}}
+        onShowAllChats={() => {}}
       />
     );
   }

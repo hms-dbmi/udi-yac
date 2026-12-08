@@ -39,6 +39,7 @@ export {
 } from './stores/dataFiltersStore';
 
 export { createMemoryBankStore, type MemoryBankState } from './stores/memoryBankStore';
+export type { DashboardTab } from './stores/tabsStore';
 
 export {
   buildCubeTransformation,

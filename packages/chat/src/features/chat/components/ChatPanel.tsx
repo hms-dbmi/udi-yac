@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { Separator } from '@/components/ui/separator';
 import {
   useConversation,
   useConversationStore,
@@ -29,9 +28,7 @@ interface ChatPanelProps {
   onQuotaRebuff: (hadUserKey: boolean) => void;
   onNormalResponse: () => void;
   onConsumePendingRetry: () => void;
-  showDrawerToggle?: boolean;
-  drawerOpen?: boolean;
-  onToggleDrawer?: () => void;
+  onShowAllChats: () => void;
 }
 
 export function ChatPanel({
@@ -46,8 +43,7 @@ export function ChatPanel({
   onQuotaRebuff,
   onNormalResponse,
   onConsumePendingRetry,
-  showDrawerToggle,
-  onToggleDrawer,
+  onShowAllChats,
 }: ChatPanelProps) {
   const {
     sendMessage,
@@ -121,13 +117,11 @@ export function ChatPanel({
         hasApiKey={hasApiKey}
         onSetApiKey={onSetApiKey}
         onClearApiKey={onClearApiKey}
-        showDrawerToggle={showDrawerToggle}
-        onToggleDrawer={onToggleDrawer}
+        onShowAllChats={onShowAllChats}
         onReset={handleReset}
         onExampleClick={handleSend}
         isLoading={isLoading}
       />
-      <Separator />
       <DebugToggleSection
         showSystemPrompts={showSystemPrompts}
         onShowSystemPromptsChange={setShowSystemPrompts}

@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import {
   Archive,
+  ChevronLeft,
   Database,
   Ellipsis,
   FileDown,
@@ -8,7 +9,6 @@ import {
   Gauge,
   KeyRound,
   Lightbulb,
-  Menu,
   RotateCcw,
   Save,
 } from 'lucide-react';
@@ -25,14 +25,13 @@ import {
 } from '@/components/ui/dialog';
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { useGlobal, useGlobalStore, useMemoryBank } from '@/app/UDIChatContext';
+import { useGlobal, useGlobalStore, useMemoryBank, useTabs } from '@/app/UDIChatContext';
 import { useExamplePrompts } from '../hooks/useExamplePrompts';
 import { useDebugExports } from '../hooks/useDebugExports';
 import { MemoryBankDialog } from './MemoryBankDialog';
@@ -45,17 +44,16 @@ interface ChatHeaderBarProps {
   hasApiKey: boolean;
   onSetApiKey: (key: string) => void;
   onClearApiKey: () => void;
-  showDrawerToggle?: boolean;
-  onToggleDrawer?: () => void;
+  onShowAllChats: () => void;
   onReset: () => void;
   onExampleClick: (prompt: string) => void;
   isLoading: boolean;
 }
 
 /**
- * Top toolbar of the chat panel: drawer toggle, title, an overflow menu (data
- * overview, example prompts, memory bank, API key & usage, debug exports),
- * and the reset button.
+ * Top toolbar of the chat panel: the way back to All Chats and this chat's
+ * title, then the reset button and an overflow menu (example prompts, memory
+ * bank, API key & usage, debug exports).
  * Owns `debugMode` subscription so that toggling it does not re-render
  * MessageList, ChatInput, or ClosedVisualizationsPanel.
  */
@@ -65,15 +63,14 @@ export function ChatHeaderBar({
   hasApiKey,
   onSetApiKey,
   onClearApiKey,
-  showDrawerToggle,
-  onToggleDrawer,
+  onShowAllChats,
   onReset,
   onExampleClick,
   isLoading,
 }: ChatHeaderBarProps) {
   const globalStore = useGlobalStore();
   const debugMode = useGlobal((s) => s.debugMode);
-  const overviewOpen = useGlobal((s) => s.overviewOpen);
+  const title = useTabs((s) => s.tabs.find((t) => t.id === s.activeTabId)?.name);
   const memoryBankEmpty = useMemoryBank((s) => s.closedVisualizations.size === 0);
   const { examplePrompts } = useExamplePrompts(config.apiBaseUrl);
   const {
@@ -105,27 +102,20 @@ export function ChatHeaderBar({
   );
 
   return (
-    <div className="udi:flex udi:items-center udi:justify-between udi:px-3 udi:py-2">
-      <div className="udi:flex udi:items-center udi:gap-1">
-        {showDrawerToggle && (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="udi:h-7 udi:w-7"
-                  onClick={onToggleDrawer}
-                />
-              }
-            >
-              <Menu className="udi:h-3.5 udi:w-3.5" />
-            </TooltipTrigger>
-            <TooltipContent>Toggle conversations</TooltipContent>
-          </Tooltip>
-        )}
-        <h2 className="udi:text-sm udi:font-semibold">Chat</h2>
-      </div>
+    <div className="udi:flex udi:items-center udi:justify-between udi:gap-2 udi:py-2 udi:pr-2">
+      <nav aria-label="Chats" className="udi:flex udi:min-w-0 udi:items-center udi:gap-0.5">
+        <button
+          type="button"
+          onClick={onShowAllChats}
+          className="udi:flex udi:shrink-0 udi:items-center udi:rounded-sm udi:text-sm udi:font-medium udi:text-muted-foreground udi:outline-none udi:hover:text-foreground udi:focus-visible:shadow-udi-focus"
+        >
+          <ChevronLeft aria-hidden className="udi:size-6" />
+          All Chats /
+        </button>
+        <h2 aria-current="page" className="udi:truncate udi:text-sm udi:font-medium">
+          {title}
+        </h2>
+      </nav>
       <div className="udi:flex udi:items-center udi:gap-1">
         {/*
          * Dialogs opened from the menu are controlled from here: a menu item
@@ -136,35 +126,15 @@ export function ChatHeaderBar({
             <TooltipTrigger
               render={
                 <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="udi:h-7 udi:w-7"
-                      aria-label="More actions"
-                    />
-                  }
+                  render={<Button variant="ghost" size="icon-sm" aria-label="More actions" />}
                 >
-                  <Ellipsis className="udi:h-3.5 udi:w-3.5" />
+                  <Ellipsis />
                 </DropdownMenuTrigger>
               }
             />
             <TooltipContent>More actions</TooltipContent>
           </Tooltip>
           <DropdownMenuContent align="end">
-            {/*
-             * Below 1200px the ViewSwitch above the panes also does this. The
-             * item can't hide there by container query: the popup portals
-             * outside the shell container.
-             */}
-            <DropdownMenuCheckboxItem
-              checked={overviewOpen}
-              closeOnClick
-              onCheckedChange={(open) => globalStore.getState().setOverview(open)}
-            >
-              <Database />
-              Data overview
-            </DropdownMenuCheckboxItem>
             {examplePrompts.length > 0 && (
               <DropdownMenuItem onClick={() => setExamplesOpen(true)}>
                 <Lightbulb />
@@ -244,9 +214,9 @@ export function ChatHeaderBar({
             <TooltipTrigger
               render={
                 <DialogTrigger
-                  render={<Button variant="ghost" size="icon" className="udi:h-7 udi:w-7" />}
+                  render={<Button variant="ghost" size="icon-sm" aria-label="Reset conversation" />}
                 >
-                  <RotateCcw className="udi:h-3.5 udi:w-3.5" />
+                  <RotateCcw />
                 </DialogTrigger>
               }
             />

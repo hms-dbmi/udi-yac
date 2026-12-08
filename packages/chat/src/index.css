@@ -57,6 +57,8 @@
      `var(--ds-*)` in the utility itself, so it resolves on our elements, where the `--ds-*`
      properties are defined; a remap emitted at `:root` would resolve there, to nothing. */
   --color-udi-highlight-pale: var(--ds-semantic-highlight-pale);
+  /* Inactive tabs, list previews: between foreground and muted-foreground. */
+  --color-udi-text-secondary: var(--ds-text-secondary);
   /* The design draws hover, focus and press as a translucent layer over a control's fill:
      Opacity/Neutrals25 and Neutral50 (grey at 25% and 50%) on neutral controls, Bright25,
      Bright50 and Bright80 (white) on primary ones. On a transparent control the layer is
@@ -149,7 +151,8 @@
      reached a utility. The design's radii are half, one, two and three times radius/sm
      (2, 4, 8, 12px), so they derive from `--radius`, the one knob a host themes. shadcn's
      classes land on them: `lg` for controls and popups, `md`/`sm` for menu rows, `xl` for
-     cards, `2xl` for panels. */
+     cards, `2xl` for panels. `3xl` (16px) is the dashboard panel and its tabs, which the
+     design draws rounder than any token. */
   --font-sans: 'Inter Variable', 'Inter', sans-serif;
   --udi-font-sans: var(--font-sans);
   --radius: var(--ds-radius-sm);
@@ -158,6 +161,7 @@
   --udi-radius-lg: var(--radius);
   --udi-radius-xl: calc(var(--radius) * 2);
   --udi-radius-2xl: calc(var(--radius) * 3);
+  --udi-radius-3xl: calc(var(--radius) * 4);
   /* Every text size scales with `--udi-font-scale`, which UDIChat sets on this
      element from the Display settings "Text size" control. Tailwind's own scale
      is rem, i.e. the *host's* <html>, so an embed could not otherwise scale it.
