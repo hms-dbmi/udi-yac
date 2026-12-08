@@ -62,7 +62,9 @@ INSECURE_DEV_MODE=1 uv run --extra server fastapi dev src/udiagent/server/app.py
   providers, server-side query backends, Docker.
 - [Deployment guide](docs/deployment.md): standing the server up on a host.
 - [How the agent works](docs/architecture.md): the request flow, chart
-  templates, filters, and regenerating the generated template files.
+  templates, filters, plugin views and tabs, and regenerating the generated
+  template files. Plugin tool descriptions reach the model as trusted text, so
+  vet the plugins a host installs as you would code.
 - [Benchmarking](docs/benchmarking.md): measuring a server configuration.
 - [Server-side data](src/udiagent/query/README.md): compiling the grammar to SQL.
 - Reference: the [Python API](https://hms-dbmi.github.io/udi-yac/docs/backend/python-api/)

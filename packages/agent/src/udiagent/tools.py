@@ -303,6 +303,36 @@ ORCHESTRATOR_TOOLS = [
 #: the client. They gather context; they are not an outcome of the turn.
 INTERNAL_ORCHESTRATOR_TOOLS = {"ListFieldValues", "GetVisualizationSpec"}
 
+#: Offered only when the client has dashboard tabs (`tabs: true`). The client
+#: forks the current tab, filters and conversation included, and everything
+#: after this call in the reply lands in the new tab. Kept out of
+#: ``ORCHESTRATOR_TOOLS`` for the same reason as ``OFFER_ISSUE_REPORT_TOOL``.
+OPEN_TAB_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "OpenTab",
+        "description": (
+            "Open a new dashboard tab as a copy of the current one (same filters, "
+            "same conversation), and put the rest of this response there. Call "
+            "it only when the user asks for a new tab, or wants something side "
+            "by side with what they have, at most once. Call it in the SAME "
+            "response as the tools that fill the tab (filters, charts, views): "
+            "on its own it opens an empty tab and nothing else happens."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "title": {
+                    "type": "string",
+                    "description": "A short tab title, e.g. 'Group 3 by sex'.",
+                }
+            },
+            "required": ["title"],
+            "additionalProperties": False,
+        },
+    },
+}
+
 #: Offered only when the client has issue reporting switched on and the server
 #: can record reports (LangFuse).
 OFFER_ISSUE_REPORT_TOOL = {

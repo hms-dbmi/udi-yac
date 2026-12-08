@@ -246,6 +246,12 @@ def completions(
     if request.model and not openai_api_key:
         logger.info("ignoring requested model %r: no caller-supplied key", request.model)
 
+    if request.pluginTools or request.tabs:
+        logger.info(
+            "plugin_tools=%s tabs=%s",
+            [t.name for t in request.pluginTools],
+            request.tabs,
+        )
     try:
         result = orchestrator.run(
             messages=request.messages,
@@ -259,8 +265,9 @@ def completions(
             issue_reporting=request.issueReporting and agent.langfuse_enabled,
             dashboard=request.dashboard,
             # Only when present, so an orchestrator subclass written before
-            # plugin tools existed keeps working for clients that send none.
+            # plugins and tabs existed keeps working for clients that use neither.
             **({"plugin_tools": request.pluginTools} if request.pluginTools else {}),
+            **({"tabs": True} if request.tabs else {}),
         )
     except BudgetExceededError as exc:
         rebuff = build_rebuff_toolcall(exc.message, reason="budget_exceeded")
