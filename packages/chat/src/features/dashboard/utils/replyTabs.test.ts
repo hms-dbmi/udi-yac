@@ -37,6 +37,15 @@ describe('openReplyTab', () => {
     expect(opened?.title).toBe('Patient timelines');
   });
 
+  it('opens no second tab when asked from the plugin’s own tab', () => {
+    const tabs = setup();
+    const first = openReplyTab(tabs, MAIN_TAB_ID, [call('tab_view')], [plugin('tab')])!;
+    const own = tabs.getState().getTab(first.tabId)!;
+    own.dashboard.getState().addPluginCard('0-0', { tool: 'tab_view', args: {}, placement: 'tab' });
+    expect(openReplyTab(tabs, own.id, [call('tab_view')], [plugin('tab')])).toBeNull();
+    expect(tabs.getState().tabs).toHaveLength(2);
+  });
+
   it('opens nothing for a card plugin or an ordinary reply', () => {
     const tabs = setup();
     expect(openReplyTab(tabs, MAIN_TAB_ID, [call('card_view')], [plugin('card')])).toBeNull();

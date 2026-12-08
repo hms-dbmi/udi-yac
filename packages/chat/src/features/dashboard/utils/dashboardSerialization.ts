@@ -25,6 +25,8 @@ export interface SessionExport {
     sessionUsage?: SessionUsage;
   };
   visualizations: DashboardExportVisualization[];
+  /** Plugin views on the grid. Older exports omit it. */
+  pluginCards?: NonNullable<DashboardExport['pluginCards']>;
   /** Charts the user closed, which go back to the memory bank on import.
    *  Older exports omit it, and an import re-adds every chart in the messages. */
   removedVisualizations?: DashboardExportVisualization[];
@@ -278,6 +280,25 @@ export function parseSessionExport(raw: unknown): ParseResult<SessionExport> {
     : undefined;
   const layoutResult = parseLayout(raw.layout);
   if (!layoutResult.ok) return layoutResult;
+  // Lenient, like closed charts: a malformed plugin card is dropped.
+  const pluginCards = Array.isArray(raw.pluginCards)
+    ? raw.pluginCards.flatMap((c) =>
+        isObject(c) &&
+        typeof c.key === 'string' &&
+        typeof c.tool === 'string' &&
+        isObject(c.args) &&
+        (c.placement === 'card' || c.placement === 'tab')
+          ? [
+              {
+                key: c.key,
+                tool: c.tool,
+                args: c.args,
+                placement: c.placement as 'card' | 'tab',
+              },
+            ]
+          : [],
+      )
+    : [];
   let grid: { cols: number; rowHeight: number } | undefined;
   if (
     isObject(raw.grid) &&
@@ -319,6 +340,7 @@ export function parseSessionExport(raw: unknown): ParseResult<SessionExport> {
         sessionUsage: parseSessionUsage(raw.conversation.sessionUsage),
       },
       visualizations,
+      ...(pluginCards.length ? { pluginCards } : {}),
       ...(removedVisualizations ? { removedVisualizations } : {}),
       layout: layoutResult.value,
       ...(grid ? { grid } : {}),
@@ -345,6 +367,7 @@ export function buildSessionExport(args: {
       sessionUsage: args.sessionUsage ?? EMPTY_USAGE,
     },
     visualizations: args.dashboard.visualizations,
+    ...(args.dashboard.pluginCards?.length ? { pluginCards: args.dashboard.pluginCards } : {}),
     ...(args.dashboard.removedVisualizations
       ? { removedVisualizations: args.dashboard.removedVisualizations }
       : {}),

@@ -12,6 +12,7 @@ import { VisualizationCard } from './VisualizationCard';
 import { FilterComponent } from './FilterComponent';
 import { IssueReportOffer } from './IssueReportOffer';
 import { OpenTabNotice } from './OpenTabNotice';
+import { PluginCallChip } from './PluginCallChip';
 import { ResetConversationOffer } from './ResetConversationOffer';
 import type { UDIGrammar } from 'udi-toolkit/react';
 import { Badge } from '@/components/ui/badge';
@@ -85,9 +86,11 @@ export function ToolCallRenderer({
     }
     default:
       return (
-        <Badge variant="outline" className="udi:text-xs">
-          {toolCall.name}
-        </Badge>
+        <PluginCallChip
+          toolCall={toolCall}
+          messageIndex={messageIndex}
+          toolCallIndex={toolCallIndex}
+        />
       );
   }
 }

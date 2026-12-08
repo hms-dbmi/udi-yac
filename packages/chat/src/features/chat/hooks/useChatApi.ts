@@ -21,6 +21,7 @@ import {
 import type { UpdateDashboardArgs } from '@/features/tool-calls';
 import { generateEventId } from '@/lib/utils';
 import type { Message } from '@/types/messages';
+import { findPlugin } from '@/utils/plugins';
 
 interface UseChatApiOptions {
   /**
@@ -53,9 +54,9 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
   const [pendingTabs, setPendingTabs] = useState(NONE);
   const [failure, setFailure] = useState<{ tabId: string; message: string } | null>(null);
   const conversationStore = useConversationStore();
+  const dashboardStore = useDashboardStore();
   const dataPackageStore = useDataPackageStore();
   const dataFiltersStore = useDataFiltersStore();
-  const dashboardStore = useDashboardStore();
   const memoryBankStore = useMemoryBankStore();
   const globalStore = useGlobalStore();
   const tabsStore = useTabsStore();
@@ -92,7 +93,10 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
         dpState.dimensionLinks,
       );
       // Likewise the charts: the transcript still holds every closed one.
-      const dashboard = agentDashboardState(dashboardStore.getState(), memoryBankStore.getState());
+      const agentDashboard = agentDashboardState(
+        dashboardStore.getState(),
+        memoryBankStore.getState(),
+      );
       const hadUserKey = !!config.openAiKey;
       const startedAt = performance.now();
       // A reset or an import while this is in flight starts another
@@ -121,7 +125,7 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
           dpState.dataDomainsString,
           conversationId,
           filters,
-          dashboard,
+          agentDashboard,
           controller.signal,
         );
         if (isStale()) return;
@@ -129,9 +133,8 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
         // A reply that opens a tab lands in a fork of this one; this tab keeps
         // a chip that leads there.
         const opened = openReplyTab(tabsStore, tabId, toolCalls, plugins);
-        const target = opened
-          ? (tabsStore.getState().getTab(opened.tabId)?.conversation ?? conversationStore)
-          : conversationStore;
+        const targetTab = opened ? tabsStore.getState().getTab(opened.tabId) : undefined;
+        const target = targetTab?.conversation ?? conversationStore;
         target.getState().addUsage(usage);
         target.getState().addMessage({
           role: 'assistant',
@@ -142,6 +145,19 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
           tool_calls: toolCalls.map((tc) => ({
             function: { name: tc.name, arguments: tc.arguments, meta: tc.meta },
           })),
+        });
+        // Plugin calls become views on that tab's grid, once, here: replaying
+        // the transcript never re-adds one the user closed.
+        const dashboard = (targetTab?.dashboard ?? dashboardStore).getState();
+        const messageIndex = target.getState().messages.length - 1;
+        toolCalls.forEach((tc, j) => {
+          const plugin = findPlugin(plugins, tc.name);
+          if (!plugin) return;
+          dashboard.addPluginCard(dashboard.vizKey(messageIndex, j), {
+            tool: tc.name,
+            args: tc.arguments,
+            placement: plugin.placement,
+          });
         });
         if (opened) {
           conversationStore.getState().addMessage({
@@ -193,9 +209,8 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
             }
           } else if (tc.name === 'UpdateDashboard') {
             // On the tab the reply landed in: a new one, if it opened a tab.
-            const replyTab = opened ? tabsStore.getState().getTab(opened.tabId) : undefined;
-            const bank = replyTab?.memoryBank ?? memoryBankStore;
-            const dashboard = (replyTab?.dashboard ?? dashboardStore).getState();
+            const bank = targetTab?.memoryBank ?? memoryBankStore;
+            const dashboard = (targetTab?.dashboard ?? dashboardStore).getState();
             const { close, restore } = tc.arguments as Partial<UpdateDashboardArgs>;
             for (const { key } of close ?? []) dashboard.closeVisualization(key, bank);
             for (const { key } of restore ?? []) {
@@ -238,9 +253,9 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
     [
       config,
       conversationStore,
+      dashboardStore,
       dataPackageStore,
       dataFiltersStore,
-      dashboardStore,
       memoryBankStore,
       globalStore,
       tabsStore,

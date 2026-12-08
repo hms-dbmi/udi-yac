@@ -1,0 +1,129 @@
+import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { usePalette } from 'udi-toolkit/react';
+import {
+  useDashboardStore,
+  useDataFilters,
+  useDataFiltersStore,
+  useDataPackage,
+  useDataPackageStore,
+  usePluginForTool,
+  useTabScope,
+} from '@/app/UDIChatContext';
+import { Button } from '@/components/ui/button';
+import type { UDIPluginCohort, UDIPluginQuery } from '@/types/plugins';
+import type { PluginCard } from '../stores/dashboardStore';
+import { pluginQuery, resolveCohorts } from '../utils/pluginCohorts';
+
+/**
+ * A plugin's component, given what the agent asked for, the tab's cohorts and
+ * a way to read the tables. The cohorts follow the tab's filters.
+ */
+export function PluginView({ card }: { card: PluginCard }) {
+  const plugin = usePluginForTool(card.tool);
+  const scope = useTabScope();
+  const dashboardStore = useDashboardStore();
+  const dataFiltersStore = useDataFiltersStore();
+  const dataPackageStore = useDataPackageStore();
+  const loadingPhase = useDataPackage((s) => s.loadingPhase);
+  // Change triggers: the cohort query reads the filters out of the stores.
+  const dataSelections = useDataFilters((s) => s.dataSelections);
+  const filterScopes = useDataFilters((s) => s.filterScopes);
+  const palette = usePalette() ?? {};
+  const [cohorts, setCohorts] = useState<UDIPluginCohort[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const subject = plugin?.subject;
+
+  useEffect(() => {
+    if (!subject || loadingPhase !== 'ready') return;
+    let stale = false;
+    // ponytail: a fixed 300ms debounce, as for the host cohort report
+    const timer = setTimeout(() => {
+      resolveCohorts(
+        { dashboard: dashboardStore, dataFilters: dataFiltersStore, dataPackage: dataPackageStore },
+        scope,
+        subject,
+      )
+        .then((next) => {
+          if (stale) return;
+          // The same cohorts keep their identity, so a filter edit that
+          // changes nobody's membership doesn't make the plugin recompute.
+          setCohorts((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+          setError(null);
+        })
+        .catch((e: unknown) => !stale && setError(e instanceof Error ? e.message : String(e)));
+    }, 300);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [
+    subject,
+    loadingPhase,
+    scope,
+    dataSelections,
+    filterScopes,
+    dashboardStore,
+    dataFiltersStore,
+    dataPackageStore,
+  ]);
+
+  const query = useCallback(
+    (spec: UDIPluginQuery) => pluginQuery(dataPackageStore, spec),
+    [dataPackageStore],
+  );
+  const args = useMemo(() => {
+    const rest = { ...card.args };
+    delete rest.split_by;
+    return rest;
+  }, [card.args]);
+
+  if (!plugin) {
+    return <Notice>“{card.tool}” isn’t available in this app.</Notice>;
+  }
+  if (error) return <Notice>{error}</Notice>;
+  if (!cohorts) return <Notice>Loading…</Notice>;
+  const View = plugin.Component;
+  return (
+    <PluginErrorBoundary label={plugin.label}>
+      <View tool={card.tool} args={args} cohorts={cohorts} query={query} palette={palette} />
+    </PluginErrorBoundary>
+  );
+}
+
+function Notice({ children }: { children: ReactNode }) {
+  return (
+    <div className="udi:flex udi:h-full udi:items-center udi:justify-center udi:p-4 udi:text-sm udi:text-muted-foreground">
+      {children}
+    </div>
+  );
+}
+
+/** One plugin failing shows in its card, not across the whole chat. */
+class PluginErrorBoundary extends Component<
+  { label: string; children: ReactNode },
+  { error: Error | null }
+> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  componentDidCatch(error: Error) {
+    console.error(`UDIChat: plugin "${this.props.label}" failed`, error);
+  }
+
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="udi:flex udi:h-full udi:flex-col udi:items-center udi:justify-center udi:gap-2 udi:p-4 udi:text-sm">
+        <p>
+          {this.props.label} failed: {this.state.error.message}
+        </p>
+        <Button variant="outline" size="sm" onClick={() => this.setState({ error: null })}>
+          Retry
+        </Button>
+      </div>
+    );
+  }
+}

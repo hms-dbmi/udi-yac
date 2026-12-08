@@ -131,7 +131,8 @@ export function DashboardPanel({ seeding = false }: { seeding?: boolean }) {
     return () => observer.disconnect();
   }, []);
 
-  const hasEntries = activeVisualizations.size > 0;
+  const pluginCardCount = useDashboard((s) => s.pluginCards.size);
+  const hasEntries = activeVisualizations.size > 0 || pluginCardCount > 0;
 
   // No entries → skip the ScrollArea. A consumer-provided tall mascot (or
   // long custom splash messages) would otherwise make the inner content
