@@ -125,7 +125,6 @@ function ChroniclePluginView({ args, cohorts, query, palette }: PluginProps) {
 export const chroniclePlugin = {
   id: 'chronicle',
   label: 'Patient timelines',
-  placement: 'tab' as const,
   subject: 'Patient',
   tools: [CHRONICLE_TOOL],
   Component: ChroniclePluginView,

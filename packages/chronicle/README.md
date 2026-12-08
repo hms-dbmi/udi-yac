@@ -44,8 +44,8 @@ const PLUGINS = [chroniclePlugin]; // module level: a stable array
 ```
 
 The agent can then open Chronicle with its `chronicle_timeline` tool (a view,
-an anchor, an endpoint, a patient), in a tab of its own, for the patients the
-tab's filters keep. With `split_by` (e.g. by sex), each group is a cohort and
+an anchor, an endpoint, a patient), as a card across the top of the dashboard,
+for the patients the dashboard's filters keep. With `split_by` (e.g. by sex), each group is a cohort and
 the survival view compares them. Chronicle reads the six PCX tables through
 the chat (`query`), by their pcx entity names (`TABLES[].entity` in
 [`src/core/schema.ts`](src/core/schema.ts)).

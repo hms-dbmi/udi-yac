@@ -71,7 +71,8 @@ export interface UDIPluginProps {
 
 /**
  * A view a host adds to the chat. The agent opens it by calling one of its
- * `tools`; the chat renders `Component` as a dashboard card or in a new tab.
+ * `tools`; the chat renders `Component` as a full-width card at the top of the
+ * dashboard the call was made from (in a new tab only when the agent opens one).
  *
  * Render only scoped CSS (no resets, nothing on `:root`): the component sits
  * inside the chat's own markup. Import `udi-yac` for types only, and never
@@ -81,10 +82,8 @@ export interface UDIPluginProps {
 export interface UDIPlugin {
   /** Unique among the host's plugins. */
   id: string;
-  /** Shown on the card, the tab and the chat's tool-call chip. */
+  /** Shown on the card and the chat's tool-call chip. */
   label: string;
-  /** `card`: a resizable card in the active tab. `tab`: a new tab of its own. */
-  placement: 'card' | 'tab';
   /** The entity whose rows cohorts list (its primary key fills `keys`). */
   subject: string;
   tools: UDIPluginTool[];

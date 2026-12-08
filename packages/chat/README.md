@@ -316,8 +316,8 @@ const PLUGINS = [chroniclePlugin]; // module level
 ```
 
 The chat sends each plugin's tools to the agent (`pluginTools`); when the agent calls one, the
-chat renders the plugin as a card in the current tab or in a tab of its own (the plugin's
-`placement`). A plugin component (`UDIPluginProps`) receives:
+chat renders the plugin as a full-width card at the top of the dashboard it was asked from (or of
+a new tab, when the agent opens one in the same reply). A plugin component (`UDIPluginProps`) receives:
 
 - **`args`**: the call's arguments.
 - **`cohorts`**: the subjects (`UDIPlugin.subject`, by primary key) the tab's filters keep, as one

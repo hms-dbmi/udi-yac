@@ -43,7 +43,6 @@ export function PluginCallChip({
             dashboardStore.getState().addPluginCard(key, {
               tool: toolCall.name,
               args: toolCall.arguments,
-              placement: plugin.placement,
             })
           }
         >

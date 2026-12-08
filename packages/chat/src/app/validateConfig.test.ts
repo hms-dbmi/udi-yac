@@ -172,7 +172,6 @@ describe('validateConfig plugins', () => {
   const plugin = (overrides: Record<string, unknown> = {}) => ({
     id: 'chronicle',
     label: 'Patient timelines',
-    placement: 'tab' as const,
     subject: 'Patient',
     tools: [tool('chronicle_timeline')],
     Component,
@@ -190,7 +189,6 @@ describe('validateConfig plugins', () => {
   });
 
   it.each([
-    [[plugin({ placement: 'sidebar' })], 'placement must be "card" or "tab"'],
     [[plugin(), plugin({ tools: [tool('other_view')] })], 'the id is used twice'],
     [[plugin({ tools: [tool('FilterData')] })], 'built-in tool'],
     [[plugin({ tools: [tool('opentab')] })], 'built-in tool'],
