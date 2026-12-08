@@ -10,14 +10,14 @@ function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
     <CheckboxPrimitive.Root
       data-slot="checkbox"
       className={cn(
-        'udi:peer udi:relative udi:flex udi:size-4 udi:shrink-0 udi:items-center udi:justify-center udi:rounded-[4px] udi:border udi:border-input udi:transition-colors udi:outline-none udi:group-has-disabled/field:opacity-50 udi:after:absolute udi:after:-inset-x-3 udi:after:-inset-y-2 udi:focus-visible:border-ring udi:focus-visible:ring-3 udi:focus-visible:ring-ring/50 udi:disabled:cursor-not-allowed udi:disabled:opacity-50 udi:aria-invalid:border-destructive udi:aria-invalid:ring-3 udi:aria-invalid:ring-destructive/20 udi:aria-invalid:aria-checked:border-primary udi:dark:bg-input/30 udi:dark:aria-invalid:border-destructive/50 udi:dark:aria-invalid:ring-destructive/40 udi:data-checked:border-primary udi:data-checked:bg-primary udi:data-checked:text-primary-foreground udi:dark:data-checked:bg-primary udi:data-indeterminate:border-primary udi:data-indeterminate:bg-primary udi:data-indeterminate:text-primary-foreground udi:dark:data-indeterminate:bg-primary',
+        'udi:peer udi:relative udi:flex udi:size-3.5 udi:shrink-0 udi:items-center udi:justify-center udi:rounded-sm udi:border udi:border-input udi:bg-background udi:transition-colors udi:outline-none udi:group-has-disabled/field:opacity-50 udi:after:absolute udi:after:-inset-x-3 udi:after:-inset-y-2 udi:focus-visible:border-ring udi:focus-visible:shadow-udi-focus udi:disabled:cursor-not-allowed udi:disabled:opacity-50 udi:aria-invalid:border-destructive udi:aria-invalid:ring-3 udi:aria-invalid:ring-destructive/20 udi:aria-invalid:aria-checked:border-foreground udi:dark:bg-input/30 udi:dark:aria-invalid:border-destructive/50 udi:dark:aria-invalid:ring-destructive/40 udi:data-checked:border-foreground udi:data-checked:bg-foreground udi:data-checked:text-background udi:data-indeterminate:border-foreground udi:data-indeterminate:bg-foreground udi:data-indeterminate:text-background',
         className,
       )}
       {...props}
     >
       <CheckboxPrimitive.Indicator
         data-slot="checkbox-indicator"
-        className="udi:grid udi:place-content-center udi:text-current udi:transition-none udi:[&>svg]:size-3.5"
+        className="udi:grid udi:place-content-center udi:text-current udi:transition-none udi:[&>svg]:size-3"
       >
         {/* Mixed (`indeterminate`) reads as a dash, as a select-all box does. */}
         <CheckIcon className="udi:in-data-indeterminate:hidden" />

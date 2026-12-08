@@ -14,7 +14,10 @@
 @import 'tailwindcss/utilities.css' layer(utilities) prefix(udi);
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/geist';
+/* The YAC v2 design system: Figma's variables as `--ds-*` properties on `.udi-yac`
+   (generated, see scripts/figma-tokens.mjs), and its typeface. */
+@import './styles/figma-tokens.css';
+@import './styles/inter.css';
 @import 'react-grid-layout/css/styles.css';
 @import 'react-resizable/css/styles.css';
 /* udi-toolkit keeps its Vue SFC styles in a sidecar stylesheet that none of its
@@ -50,6 +53,25 @@
  * where they only affect us.
  */
 @theme inline {
+  /* Design-system colors with no shadcn token to stand in for them. `inline` puts the
+     `var(--ds-*)` in the utility itself, so it resolves on our elements, where the `--ds-*`
+     properties are defined; a remap emitted at `:root` would resolve there, to nothing. */
+  --color-udi-highlight-pale: var(--ds-semantic-highlight-pale);
+  /* The design draws hover, focus and press as a translucent layer over a control's fill:
+     Opacity/Neutrals25 and Neutral50 (grey at 25% and 50%) on neutral controls, Bright25,
+     Bright50 and Bright80 (white) on primary ones. On a transparent control the layer is
+     the fill; on a filled one, mixing gives the same color and keeps a host's theme. */
+  --color-udi-overlay: var(--ds-opacity-neutrals25);
+  --color-udi-overlay-strong: var(--ds-opacity-neutral50);
+  --color-udi-surface-hover: color-mix(in srgb, var(--background), var(--ds-neutrals-400) 25%);
+  --color-udi-surface-active: color-mix(in srgb, var(--background), var(--ds-neutrals-400) 50%);
+  --color-udi-secondary-hover: color-mix(in srgb, var(--secondary), var(--ds-neutrals-400) 25%);
+  --color-udi-primary-hover: color-mix(in srgb, var(--primary), white 25%);
+  --color-udi-primary-active: color-mix(in srgb, var(--primary), white 50%);
+  --color-udi-primary-disabled: color-mix(in srgb, var(--primary), white 80%);
+  --color-udi-primary-pressed: var(--ds-opacity-primary50);
+  --color-udi-disabled: var(--ds-text-disabled);
+  --shadow-udi-focus: var(--ds-pressed-primary);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -95,41 +117,47 @@
  * (see lib/chatRoot.tsx).
  */
 .udi-yac {
-  --font-sans: 'Geist Variable', sans-serif;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  /* The shadcn tokens, set from the design system's. Hosts that theme us (radiant-portal)
+     override these names, so components use them wherever the design has an equivalent. */
+  --background: var(--ds-semantic-background-neutral);
+  --foreground: var(--ds-text-primary);
+  --card: var(--ds-semantic-background-neutral);
+  --card-foreground: var(--ds-text-primary);
+  --popover: var(--ds-semantic-background-neutral);
+  --popover-foreground: var(--ds-text-primary);
+  --primary: var(--ds-accents-primary-default);
+  --primary-foreground: var(--ds-text-bright);
+  --secondary: var(--ds-semantic-background);
+  --secondary-foreground: var(--ds-text-primary);
+  --muted: var(--ds-semantic-background-pale);
+  --muted-foreground: var(--ds-text-muted);
+  --accent: var(--ds-semantic-background);
+  --accent-foreground: var(--ds-text-primary);
+  /* The design has no error color yet. */
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  /* Pale for surfaces (cards, dividers), full for controls (inputs, outline buttons). */
+  --border: var(--ds-semantic-outline-pale);
+  --input: var(--ds-semantic-outline);
+  --ring: var(--ds-semantic-highlight);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  /* Overriding Tailwind's own radius scale rather than redefining it in
-     `@theme` keeps the override inside our subtree; `rounded-*` utilities exist
-     from Tailwind's defaults either way. */
-  --radius: 0.625rem;
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  /* `font-sans` and `rounded-*` read Tailwind's prefixed theme variables, so those are what
+     we set; the unprefixed `--font-sans` and `--radius-*` this block used to set never
+     reached a utility. The design's radii are half, one, two and three times radius/sm
+     (2, 4, 8, 12px), so they derive from `--radius`, the one knob a host themes. shadcn's
+     classes land on them: `lg` for controls and popups, `md`/`sm` for menu rows, `xl` for
+     cards, `2xl` for panels. */
+  --font-sans: 'Inter Variable', 'Inter', sans-serif;
+  --udi-font-sans: var(--font-sans);
+  --radius: var(--ds-radius-sm);
+  --udi-radius-sm: calc(var(--radius) / 2);
+  --udi-radius-md: calc(var(--radius) / 2);
+  --udi-radius-lg: var(--radius);
+  --udi-radius-xl: calc(var(--radius) * 2);
+  --udi-radius-2xl: calc(var(--radius) * 3);
   /* Every text size scales with `--udi-font-scale`, which UDIChat sets on this
      element from the Display settings "Text size" control. Tailwind's own scale
      is rem, i.e. the *host's* <html>, so an embed could not otherwise scale it.
@@ -160,8 +188,11 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
+  /* The design system has no dark theme: these keep its primary and derive the rest from
+     shadcn's neutral dark. Unreviewed by design. */
+  --primary: var(--ds-accents-primary-default);
+  --primary-foreground: var(--ds-text-bright);
+  --ds-semantic-highlight-pale: color-mix(in oklab, var(--ds-semantic-highlight) 25%, transparent);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
@@ -171,7 +202,7 @@
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --ring: var(--ds-semantic-highlight);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -469,7 +500,7 @@
   inset: 8px;
   background: var(--color-primary, var(--primary));
   opacity: 0.15;
-  border-radius: var(--radius-md);
+  border-radius: var(--udi-radius-xl);
   outline: 2px solid var(--color-primary, var(--primary));
   outline-offset: -2px;
 }

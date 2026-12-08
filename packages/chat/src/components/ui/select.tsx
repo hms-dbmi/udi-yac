@@ -41,7 +41,7 @@ const SelectTrigger = React.forwardRef<
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        "udi:flex udi:w-fit udi:items-center udi:justify-between udi:gap-1.5 udi:rounded-lg udi:border udi:border-input udi:bg-transparent udi:py-2 udi:pr-2 udi:pl-2.5 udi:text-sm udi:whitespace-nowrap udi:transition-colors udi:outline-none udi:select-none udi:focus-visible:border-ring udi:focus-visible:ring-3 udi:focus-visible:ring-ring/50 udi:disabled:cursor-not-allowed udi:disabled:opacity-50 udi:aria-invalid:border-destructive udi:aria-invalid:ring-3 udi:aria-invalid:ring-destructive/20 udi:data-placeholder:text-muted-foreground udi:data-[size=default]:h-8 udi:data-[size=sm]:h-7 udi:data-[size=sm]:rounded-[min(var(--radius-md),10px)] udi:*:data-[slot=select-value]:line-clamp-1 udi:*:data-[slot=select-value]:flex udi:*:data-[slot=select-value]:items-center udi:*:data-[slot=select-value]:gap-1.5 udi:dark:bg-input/30 udi:dark:hover:bg-input/50 udi:dark:aria-invalid:border-destructive/50 udi:dark:aria-invalid:ring-destructive/40 udi:[&_svg]:pointer-events-none udi:[&_svg]:shrink-0 udi:[&_svg:not([class*='size-'])]:size-4",
+        "udi:flex udi:w-fit udi:items-center udi:justify-between udi:gap-1.5 udi:rounded-lg udi:border udi:border-input udi:bg-background udi:p-2 udi:text-sm udi:whitespace-nowrap udi:transition-colors udi:outline-none udi:select-none udi:hover:border-ring udi:focus-visible:border-ring udi:focus-visible:shadow-udi-focus udi:disabled:cursor-not-allowed udi:disabled:bg-muted udi:disabled:text-udi-disabled udi:aria-invalid:border-destructive udi:aria-invalid:ring-3 udi:aria-invalid:ring-destructive/20 udi:data-placeholder:text-muted-foreground udi:data-[size=default]:h-8 udi:data-[size=sm]:h-7 udi:*:data-[slot=select-value]:line-clamp-1 udi:*:data-[slot=select-value]:flex udi:*:data-[slot=select-value]:items-center udi:*:data-[slot=select-value]:gap-1.5 udi:dark:bg-input/30 udi:dark:hover:bg-input/50 udi:dark:aria-invalid:border-destructive/50 udi:dark:aria-invalid:ring-destructive/40 udi:[&_svg]:pointer-events-none udi:[&_svg]:shrink-0 udi:[&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}
@@ -85,7 +85,7 @@ function SelectContent({
           data-slot="select-content"
           data-align-trigger={alignItemWithTrigger}
           className={cn(
-            'udi:relative udi:isolate udi:z-1500 udi:max-h-(--available-height) udi:min-w-(--anchor-width) udi:w-max udi:origin-(--transform-origin) udi:overflow-x-hidden udi:overflow-y-auto udi:rounded-lg udi:bg-popover udi:text-popover-foreground udi:shadow-md udi:ring-1 udi:ring-foreground/10 udi:duration-100 udi:data-[align-trigger=true]:animate-none udi:data-[side=bottom]:slide-in-from-top-2 udi:data-[side=inline-end]:slide-in-from-left-2 udi:data-[side=inline-start]:slide-in-from-right-2 udi:data-[side=left]:slide-in-from-right-2 udi:data-[side=right]:slide-in-from-left-2 udi:data-[side=top]:slide-in-from-bottom-2 udi:data-open:animate-in udi:data-open:fade-in-0 udi:data-open:zoom-in-95 udi:data-closed:animate-out udi:data-closed:fade-out-0 udi:data-closed:zoom-out-95',
+            'udi:relative udi:isolate udi:z-1500 udi:max-h-(--available-height) udi:min-w-(--anchor-width) udi:w-max udi:origin-(--transform-origin) udi:overflow-x-hidden udi:overflow-y-auto udi:rounded-lg udi:bg-popover udi:text-popover-foreground udi:ring-1 udi:ring-input udi:duration-100 udi:data-[align-trigger=true]:animate-none udi:data-[side=bottom]:slide-in-from-top-2 udi:data-[side=inline-end]:slide-in-from-left-2 udi:data-[side=inline-start]:slide-in-from-right-2 udi:data-[side=left]:slide-in-from-right-2 udi:data-[side=right]:slide-in-from-left-2 udi:data-[side=top]:slide-in-from-bottom-2 udi:data-open:animate-in udi:data-open:fade-in-0 udi:data-open:zoom-in-95 udi:data-closed:animate-out udi:data-closed:fade-out-0 udi:data-closed:zoom-out-95',
             className,
           )}
           {...props}
@@ -114,7 +114,7 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "udi:relative udi:flex udi:w-full udi:cursor-default udi:items-center udi:gap-1.5 udi:rounded-md udi:py-1 udi:pr-8 udi:pl-1.5 udi:text-sm udi:outline-hidden udi:select-none udi:focus:bg-accent udi:focus:text-accent-foreground udi:not-data-[variant=destructive]:focus:**:text-accent-foreground udi:data-disabled:pointer-events-none udi:data-disabled:opacity-50 udi:[&_svg]:pointer-events-none udi:[&_svg]:shrink-0 udi:[&_svg:not([class*='size-'])]:size-4 udi:*:[span]:last:flex udi:*:[span]:last:items-center udi:*:[span]:last:gap-2",
+        "udi:relative udi:flex udi:w-full udi:cursor-default udi:items-center udi:gap-1.5 udi:rounded-md udi:py-2 udi:pr-8 udi:pl-2 udi:text-sm udi:leading-4 udi:data-selected:bg-udi-highlight-pale udi:outline-hidden udi:select-none udi:focus:bg-accent udi:focus:text-accent-foreground udi:not-data-[variant=destructive]:focus:**:text-accent-foreground udi:data-disabled:pointer-events-none udi:data-disabled:opacity-50 udi:[&_svg]:pointer-events-none udi:[&_svg]:shrink-0 udi:[&_svg:not([class*='size-'])]:size-4 udi:*:[span]:last:flex udi:*:[span]:last:items-center udi:*:[span]:last:gap-2",
         className,
       )}
       {...props}
@@ -127,7 +127,7 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
           <span className="udi:pointer-events-none udi:absolute udi:right-2 udi:flex udi:size-4 udi:items-center udi:justify-center" />
         }
       >
-        <CheckIcon className="udi:pointer-events-none" />
+        <CheckIcon className="udi:pointer-events-none udi:text-primary" />
       </SelectPrimitive.ItemIndicator>
     </SelectPrimitive.Item>
   );
