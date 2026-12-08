@@ -12,6 +12,10 @@ import {
   type CubeMetadata,
 } from './DataSourcesStore';
 import {
+  useSelectionStore,
+  disposeSelectionScope as disposeScope,
+} from './SelectionStore';
+import {
   loadDataPackage as loadDataPackageImpl,
   type SourceSpec,
   type LoadDataPackageOptions,
@@ -92,6 +96,8 @@ export interface QueryDataOptions {
    *  rollup (the unfiltered aggregate is rarely consumed) and `false`
    *  otherwise. Pass `false` explicitly to force the unfiltered pass. */
   displayDataOnly?: boolean;
+  /** The selection scope to read and bind (see `useSelectionStore`). Default `''`. */
+  scope?: string;
 }
 
 /**
@@ -111,6 +117,8 @@ export async function queryData(
   options?: QueryDataOptions,
 ): Promise<QueryDataResult | null> {
   const store = useDataSourcesStore(pinia);
+  const scope = options?.scope ?? '';
+  const scoped = useSelectionStore(scope, pinia);
 
   const sources: DataSource[] = Array.isArray(spec.source)
     ? spec.source
@@ -124,7 +132,7 @@ export async function queryData(
     return backend.query({
       source: sources,
       transformation: spec.transformation,
-      selections: { ...store.dataSelections, ...selections },
+      selections: { ...scoped.dataSelections, ...selections },
       displayDataOnly: options?.displayDataOnly === true,
     });
   }
@@ -134,7 +142,7 @@ export async function queryData(
   // overwrite a newer value another chart bound meanwhile — a brush mid-drag
   // flicked every chart back to an older filter.
   if (selections) {
-    store.bindExternalDataSelections(selections);
+    scoped.bindExternalDataSelections(selections);
   }
 
   await store.initDataSources(sources, options?.sourceResolver);
@@ -142,7 +150,7 @@ export async function queryData(
   const result = store.getDataObject(
     sources.map((s) => s.name),
     spec.transformation,
-    { displayDataOnly: options?.displayDataOnly === true },
+    { displayDataOnly: options?.displayDataOnly === true, scope },
   );
 
   if (!result) return null;
@@ -186,8 +194,11 @@ export function getCubeMetadata(sourceName: string): CubeMetadata | null {
  * brush state without subscribing to a mirror in your own framework's
  * state store (avoids re-rendering on every 60Hz brush tick).
  */
-export function subscribeToSelections(callback: () => void): () => void {
-  const store = useDataSourcesStore(pinia);
+export function subscribeToSelections(
+  callback: () => void,
+  options?: { scope?: string },
+): () => void {
+  const store = useSelectionStore(options?.scope ?? '', pinia);
   return watch(
     () => store.selectionHash,
     () => callback(),
@@ -200,9 +211,17 @@ export function subscribeToSelections(callback: () => void): () => void {
  * flows; brush selections naturally clear via Vega when a chart unmounts,
  * but this drops the bookkeeping entries so they don't accumulate.
  */
-export function clearAllSelections(): void {
-  const store = useDataSourcesStore(pinia);
-  store.clearAllSelections();
+export function clearAllSelections(scope = ''): void {
+  useSelectionStore(scope, pinia).clearAllSelections();
+}
+
+/**
+ * Drop a selection scope entirely (its selections and its store), for a host
+ * closing a dashboard that had its own scope. The default scope stays.
+ */
+export function disposeSelectionScope(scope: string): void {
+  snapshots.delete(scope);
+  disposeScope(scope, pinia);
 }
 
 /**
@@ -212,15 +231,17 @@ export function clearAllSelections(): void {
  * on every render and tear infinitely. Pair with `subscribeToSelections` to
  * build a reactive read in a host framework.
  */
-let cachedSelectionsHash: string | null = null;
-let cachedSelectionsSnapshot: DataSelections = {};
-export function getDataSelections(): DataSelections {
-  const store = useDataSourcesStore(pinia);
-  if (store.selectionHash !== cachedSelectionsHash) {
-    cachedSelectionsHash = store.selectionHash;
-    cachedSelectionsSnapshot = { ...store.dataSelections };
-  }
-  return cachedSelectionsSnapshot;
+const snapshots = new Map<
+  string,
+  { hash: string; selections: DataSelections }
+>();
+export function getDataSelections(scope = ''): DataSelections {
+  const store = useSelectionStore(scope, pinia);
+  const cached = snapshots.get(scope);
+  if (cached?.hash === store.selectionHash) return cached.selections;
+  const selections = { ...store.dataSelections };
+  snapshots.set(scope, { hash: store.selectionHash, selections });
+  return selections;
 }
 
 export { UDIVisElement };

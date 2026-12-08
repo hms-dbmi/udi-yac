@@ -1,4 +1,4 @@
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { density1d, nrd } from 'fast-kde';
 import { cloneDeep, isEqual } from 'lodash';
 import type {
@@ -27,7 +27,14 @@ import type {
   OrderKey,
   TableExpr,
 } from 'arquero/dist/types/table/types';
-import { defineStore } from 'pinia';
+import { defineStore, getActivePinia } from 'pinia';
+import {
+  useSelectionStore,
+  type ActiveDataSelection,
+  type DataSelections,
+  type PointSelection,
+  type RangeSelection,
+} from './SelectionStore';
 
 interface DataInterface {
   source: DataSource;
@@ -55,29 +62,20 @@ export interface CubeMetadata {
   measures: string[];
 }
 
-export interface ActiveDataSelection {
-  dataSourceKey: string;
-  selection: null | RangeSelection | PointSelection;
-  type: 'interval' | 'point';
-}
-
-export interface DataSelections {
-  [key: string]: ActiveDataSelection;
-}
-
-export interface RangeSelection {
-  [field: string]: [min: number, max: number];
-}
-
-export interface PointSelection {
-  // the field is the name of thing selected, e.g. "species"
-  // and the values are the selected values, e.g. ["setosa", "versicolor"]
-  [field: string]: string[];
-}
+export type {
+  ActiveDataSelection,
+  DataSelections,
+  PointSelection,
+  RangeSelection,
+} from './SelectionStore';
 
 export const useDataSourcesStore = defineStore('DataSourcesStore', () => {
   const dataSources = ref<DataSourcesState>({});
-  const dataSelections = ref<DataSelections>({});
+  // Selections live in per-scope stores (SelectionStore.ts); this store holds
+  // the tables every scope shares. The selection API it still exposes is the
+  // default scope's, for hosts written before scopes existed.
+  const pinia = getActivePinia();
+  const selectionsOf = (scope = '') => useSelectionStore(scope, pinia);
   // Kept beside `dataSources` rather than on the DataSource itself: a spec's
   // `source` entries never carry cube metadata, and initDataSource compares
   // the incoming DataSource against the cached one to decide whether to
@@ -103,114 +101,6 @@ export const useDataSourcesStore = defineStore('DataSourcesStore', () => {
 
   function isCubeSource(name: string): boolean {
     return name in cubeMetadata.value;
-  }
-
-  // Serialize only the selection payloads (not the full ActiveDataSelection
-  // objects which may reference reactive proxies) to avoid cyclic-object
-  // errors and to keep the hash lightweight.
-  function rehashSelections(): void {
-    const hashObj: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(dataSelections.value)) {
-      hashObj[k] = v?.selection ?? null;
-    }
-    selectionHash.value = JSON.stringify(hashObj);
-  }
-
-  function bindExternalDataSelections(
-    externalSelections: DataSelections,
-  ): void {
-    let changed = false;
-    for (const [selectionName, selection] of Object.entries(
-      externalSelections,
-    )) {
-      if (
-        selectionName in dataSelections.value &&
-        isEqual(dataSelections.value[selectionName], selection)
-      ) {
-        continue; // identical — skip to avoid reactive churn
-      }
-      dataSelections.value[selectionName] = selection;
-      changed = true;
-    }
-    if (changed) {
-      rehashSelections();
-    }
-  }
-
-  function watchDataSelection(
-    dataSourceKey: string,
-    selectionName: string,
-    type: 'point' | 'interval',
-  ): { alreadyExists: boolean } {
-    const existing = dataSelections.value[selectionName];
-    if (existing?.type === type) {
-      return { alreadyExists: true };
-    }
-    // A tweak that rebinds x from a number to a category keeps the chart's id,
-    // so its name can come back with the other type. Keeping the old entry would
-    // store the next click as a range over category values.
-    dataSelections.value[selectionName] = {
-      dataSourceKey,
-      selection: null,
-      type,
-    };
-    if (existing?.selection != null) rehashSelections();
-    return { alreadyExists: false };
-  }
-
-  function updateDataSelection(
-    selectionName: string,
-    selection: RangeSelection | PointSelection | null,
-  ) {
-    if (!(selectionName in dataSelections.value)) {
-      throw new Error(`Selection name ${selectionName} not found`);
-    }
-    // Vega emits degenerate ranges like [Infinity, -Infinity] at the start of
-    // a brush interaction before the user has dragged.  Treat these as "no
-    // selection" so they don't propagate as filters that wipe all data.
-    if (
-      selection != null &&
-      dataSelections.value[selectionName].type === 'interval'
-    ) {
-      for (const range of Object.values(selection)) {
-        if (
-          Array.isArray(range) &&
-          range.some((v) => typeof v === 'number' && !isFinite(v))
-        ) {
-          selection = null;
-          break;
-        }
-      }
-    }
-    const current = dataSelections.value[selectionName].selection;
-    if (isEqual(current, selection)) return; // no change — skip reactive churn
-    dataSelections.value[selectionName].selection = selection;
-    rehashSelections();
-  }
-
-  function clearDataSelection(selectionName: string): void {
-    updateDataSelection(selectionName, null);
-  }
-
-  /**
-   * Wipe every active selection. Used by consumers' "reset session"
-   * flows so stale entries from closed visualizations don't accumulate
-   * across resets. Bumps selectionHash exactly once so downstream
-   * watchers fire a single change notification.
-   */
-  function clearAllSelections(): void {
-    if (Object.keys(dataSelections.value).length === 0) return;
-    dataSelections.value = {};
-    selectionHash.value = '{}';
-  }
-
-  function getDataSelection(
-    selectionName: string,
-  ): RangeSelection | PointSelection | null {
-    if (!(selectionName in dataSelections.value)) {
-      throw new Error(`Selection name ${selectionName} not found`);
-    }
-    return dataSelections.value[selectionName].selection;
   }
 
   type RowTest = (d: Record<string, unknown>) => boolean;
@@ -261,16 +151,18 @@ export const useDataSourcesStore = defineStore('DataSourcesStore', () => {
     selectionMatching = 'any',
     selectionEntityRelationship,
     selectionSourceKey,
+    selections,
   }: {
     key: string;
     inTable: ColumnTable;
     selectionName: string;
+    selections: DataSelections;
     selectionMatching?: FilterMatch | undefined;
     selectionEntityRelationship?: FilterEntityRelationship | null;
     selectionSourceKey?: string;
   }): string | ReturnType<typeof escape> | null {
     // Check that the filter is being applied
-    const dataSelection = dataSelections.value[selectionName];
+    const dataSelection = selections[selectionName];
     if (!dataSelection || !dataSelection.selection) return null;
 
     // Pull matching values from source selection
@@ -370,7 +262,6 @@ export const useDataSourcesStore = defineStore('DataSourcesStore', () => {
   }
 
   const loading = ref<boolean>(true);
-  const selectionHash = ref<string>('');
   /** Bumped whenever a source's parsed table is replaced. Reactive (Vue
    *  ref) so consumers can watch it for "a new source is now available"
    *  events — `loading` alone misses the second-of-two concurrent fetches
@@ -500,7 +391,7 @@ export const useDataSourcesStore = defineStore('DataSourcesStore', () => {
   function getDataObject(
     keys: string[],
     dataTransformations?: DataTransformation[],
-    options?: { displayDataOnly?: boolean },
+    options?: { displayDataOnly?: boolean; scope?: string },
   ): {
     displayData: object[]; // only the data that should be displayed
     allData: object[]; // all data (needed for full domains)
@@ -522,7 +413,14 @@ export const useDataSourcesStore = defineStore('DataSourcesStore', () => {
       transformations.length > 0 &&
       'rollup' in (transformations[transformations.length - 1] as object);
     const displayDataOnly = options?.displayDataOnly ?? endsWithRollup;
-    const cacheKey = `${tablesVersion.value}|${selectionHash.value}|${displayDataOnly ? 'd' : 'a'}|${keys.join('\0')}|${JSON.stringify(dataTransformations ?? null)}`;
+    // Keyed by the scope and its own selection hash, so a brush in one scope
+    // leaves every other scope's cached results valid.
+    // ponytail: one LRU shared by every scope; size it per scope if a host
+    // with several mounted scopes sees its hit rate drop
+    const scope = options?.scope ?? '';
+    const scoped = selectionsOf(scope);
+    const selections = scoped.dataSelections;
+    const cacheKey = `${tablesVersion.value}|${JSON.stringify(scope)}|${scoped.selectionHash}|${displayDataOnly ? 'd' : 'a'}|${keys.join('\0')}|${JSON.stringify(dataTransformations ?? null)}`;
     const cached = getDataObjectCache.get(cacheKey);
     if (cached) {
       // LRU-ish touch: re-insert to mark as most-recently-used.
@@ -565,7 +463,7 @@ export const useDataSourcesStore = defineStore('DataSourcesStore', () => {
     const { data: dataTable, containsNamedFilter } = PerformDataTransformations(
       namedTables,
       dataTransformations ?? [],
-      { skipNamedFilters: false },
+      { skipNamedFilters: false, selections },
     );
 
     // materialize arrays of objects
@@ -576,7 +474,7 @@ export const useDataSourcesStore = defineStore('DataSourcesStore', () => {
       const { data: fullData } = PerformDataTransformations(
         getNamedTables(),
         dataTransformations ?? [],
-        { skipNamedFilters: true },
+        { skipNamedFilters: true, selections },
       );
       allData = fullData.objects();
     }
@@ -598,8 +496,9 @@ export const useDataSourcesStore = defineStore('DataSourcesStore', () => {
   function PerformDataTransformations(
     namedTables: Map<string, ColumnTable>,
     dataTransformations: DataTransformation[],
-    config?: {
+    config: {
       skipNamedFilters?: boolean; // if true, skip named filters in transformations
+      selections: DataSelections; // the scope's selections that named filters read
     },
   ): {
     data: ColumnTable;
@@ -660,6 +559,7 @@ export const useDataSourcesStore = defineStore('DataSourcesStore', () => {
           const mappedFilter = GetMappedArqueroFilter({
             key,
             inTable,
+            selections: config.selections,
             selectionName: filter.name,
             selectionSourceKey: filter.source,
             ...(filter.match !== undefined
@@ -774,7 +674,7 @@ export const useDataSourcesStore = defineStore('DataSourcesStore', () => {
           const { data: unfilteredInTable } = PerformDataTransformations(
             new Map(originalNamedTables),
             dataTransformations.slice(0, transformIndex),
-            { skipNamedFilters: true },
+            { skipNamedFilters: true, selections: config.selections },
           );
           extentTable = unfilteredInTable;
         }
@@ -1073,6 +973,22 @@ export const useDataSourcesStore = defineStore('DataSourcesStore', () => {
     }
   }
 
+  // The default scope's selections, under the names this store always had.
+  const dataSelections = computed(() => selectionsOf().dataSelections);
+  const selectionHash = computed(() => selectionsOf().selectionHash);
+  const watchDataSelection: SelectionApi['watchDataSelection'] = (...args) =>
+    selectionsOf().watchDataSelection(...args);
+  const getDataSelection: SelectionApi['getDataSelection'] = (...args) =>
+    selectionsOf().getDataSelection(...args);
+  const updateDataSelection: SelectionApi['updateDataSelection'] = (...args) =>
+    selectionsOf().updateDataSelection(...args);
+  const clearDataSelection: SelectionApi['clearDataSelection'] = (...args) =>
+    selectionsOf().clearDataSelection(...args);
+  const clearAllSelections: SelectionApi['clearAllSelections'] = () =>
+    selectionsOf().clearAllSelections();
+  const bindExternalDataSelections: SelectionApi['bindExternalDataSelections'] =
+    (...args) => selectionsOf().bindExternalDataSelections(...args);
+
   return {
     dataSources,
     loading,
@@ -1093,3 +1009,5 @@ export const useDataSourcesStore = defineStore('DataSourcesStore', () => {
     bindExternalDataSelections,
   };
 });
+
+type SelectionApi = ReturnType<typeof useSelectionStore>;

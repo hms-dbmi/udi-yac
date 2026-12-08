@@ -26,15 +26,22 @@ async function getImpl(): Promise<typeof CEEntry> {
  */
 export async function subscribeToSelections(
   callback: () => void,
+  options?: { scope?: string },
 ): Promise<() => void> {
   const impl = await getImpl();
-  return impl.subscribeToSelections(callback);
+  return impl.subscribeToSelections(callback, options);
 }
 
-/** Clear every active selection in the shared DataSourcesStore. */
-export async function clearAllSelections(): Promise<void> {
+/** Clear every active selection in one scope (default `''`). */
+export async function clearAllSelections(scope = ''): Promise<void> {
   const impl = await getImpl();
-  impl.clearAllSelections();
+  impl.clearAllSelections(scope);
+}
+
+/** Drop a selection scope entirely, for a host closing a dashboard that had one. */
+export async function disposeSelectionScope(scope: string): Promise<void> {
+  const impl = await getImpl();
+  impl.disposeSelectionScope(scope);
 }
 
 /**
@@ -46,7 +53,7 @@ export async function clearAllSelections(): Promise<void> {
  * underlying read is synchronous. Subsequent calls still return promises
  * (the API surface stays uniform) and remain effectively instant.
  */
-export async function getDataSelections(): Promise<DataSelections> {
+export async function getDataSelections(scope = ''): Promise<DataSelections> {
   const impl = await getImpl();
-  return impl.getDataSelections();
+  return impl.getDataSelections(scope);
 }
