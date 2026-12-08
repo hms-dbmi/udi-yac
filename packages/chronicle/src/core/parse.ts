@@ -1,6 +1,6 @@
 import Papa from 'papaparse';
 import type { ClinicalEvent, DataHealth, Patient } from './types';
-import { TABLES, resolveColumns } from './schema';
+import { TABLES, resolveColumns, type TableSpec } from './schema';
 import {
   adaptEventRow,
   adaptPatientLevelRow,
@@ -47,7 +47,47 @@ const ADAPTERS: Record<
   patientLevel: adaptPatientLevelRow,
 };
 
+/**
+ * Rows already parsed by the host (a plugin's `query`, say), keyed by the ids in
+ * TABLES. Cell values may be typed; they are read as text, as the CSV path
+ * reads them. An absent entry is a missing table.
+ */
+export type TableRows = Record<string, readonly Record<string, unknown>[] | undefined>;
+
+/** One table, as read: its rows (text cells) and its header. */
+type LoadedTable = { rows: Row[]; headers: string[] } | undefined;
+
+/** Parse CSV text, keyed by the filenames in TABLES. */
 export function parseTables(texts: TableTexts): PcxBundle {
+  return buildBundle((spec) => {
+    const text = texts[spec.file];
+    // A missing file does not always arrive as an error: a dev server's SPA
+    // fallback answers 200 with index.html, which would otherwise parse into a
+    // table of nonsense.
+    if (!text || !text.trim() || text.trimStart().startsWith('<')) return undefined;
+    return parseCsv(text);
+  }, TABLE_FILES.join(', '));
+}
+
+/** Build the bundle from rows the host already has, keyed by the ids in TABLES. */
+export function parseRows(tables: TableRows): PcxBundle {
+  return buildBundle(
+    (spec) => {
+      const rows = tables[spec.id];
+      if (!rows) return undefined;
+      const text = rows.map(
+        (row) =>
+          Object.fromEntries(
+            Object.entries(row).map(([k, v]) => [k, v == null ? '' : String(v)]),
+          ) as Row,
+      );
+      return { rows: text, headers: rows.length ? Object.keys(rows[0]) : [] };
+    },
+    TABLES.map((t) => t.entity).join(', '),
+  );
+}
+
+function buildBundle(read: (spec: TableSpec) => LoadedTable, expected: string): PcxBundle {
   const patients = new Map<string, Patient>();
   const eventsByPatient = new Map<string, ClinicalEvent[]>();
   const health: DataHealth = {
@@ -62,16 +102,13 @@ export function parseTables(texts: TableTexts): PcxBundle {
   // demographics). Handle each one independently and report what was absent
   // rather than failing the whole view.
   const loaded = TABLES.map((spec) => {
-    const text = texts[spec.file];
-    // A missing file does not always arrive as an error: a dev server's SPA
-    // fallback answers 200 with index.html, which would otherwise parse into a
-    // table of nonsense.
-    if (!text || !text.trim() || text.trimStart().startsWith('<')) {
+    const table = read(spec);
+    if (!table) {
       health.missingTables.push(spec.file);
       health.rowCounts[spec.id] = 0;
       return { spec, rows: [] as Row[], map: {} as Record<string, string | null> };
     }
-    const { rows, headers } = parseCsv(text);
+    const { rows, headers } = table;
     const { map, missingRequired } = resolveColumns(headers, spec);
     health.columnMap[spec.id] = map;
     health.rowCounts[spec.id] = rows.length;
@@ -80,10 +117,7 @@ export function parseTables(texts: TableTexts): PcxBundle {
   });
 
   if (health.missingTables.length === TABLES.length)
-    throw new Error(
-      'No PCX tables found. Copy a deidentified delivery into data/ at the repo root — ' +
-        `the app reads ${TABLE_FILES.join(', ')} from there — and restart the dev server.`,
-    );
+    throw new Error(`No PCX tables found: expected ${expected}.`);
 
   const byId = new Map(loaded.map((l) => [l.spec.id, l]));
 

@@ -30,8 +30,9 @@ export default defineConfig([
     rules: { 'react-refresh/only-export-components': 'off' },
   },
   {
-    // The library entry re-exports the event layer alongside components.
-    files: ['src/index.ts'],
+    // The library entry and the plugin module export data alongside
+    // components, and main.tsx is the harness entry: none hot-reloads.
+    files: ['src/index.ts', 'src/plugin.tsx', 'src/main.tsx'],
     rules: { 'react-refresh/only-export-components': 'off' },
   },
 ]);
