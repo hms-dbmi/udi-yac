@@ -24,10 +24,12 @@ Every chart, count and table on the dashboard shows the same filtered data.
 
 - **Brush a chart**: drag across a range, or click a bar or category. The other charts update to match.
 - **Ask for a filter**: _"Filter to medulloblastoma patients."_
-- Each filter appears as a chip under **Filters** above the dashboard, and as an entry in the chat at the point where you made it. Click a chip to edit its values, or remove it. **Reset** clears every filter.
+- Each filter appears as a chip beside **Filters** above the dashboard, and as an entry in the chat at the point where you made it. Click a chip to edit its values, or remove it. **Clear All** clears every filter.
+- A chip turns amber when you change a filter the agent set. The agent's value is shown struck through before yours.
+- Point at a filter's entry in the chat and its chip is outlined, with a ↔ badge. Point at a chip and its chat entry is highlighted.
 - If a filter you asked for matches nothing, YAC offers fields or values that do exist, such as _Did you mean…_ suggestions.
 
-The counts at the top of the dashboard show how many rows of each table pass the filters, as _filtered / total_.
+The counts at the bottom of the dashboard show how many rows of each table pass the filters, as _filtered / total_.
 
 ## The card toolbar
 

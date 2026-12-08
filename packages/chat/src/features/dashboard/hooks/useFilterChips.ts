@@ -26,6 +26,9 @@ export interface ChipInfo {
   type: string;
   label: string;
   value: string;
+  /** What the agent set this field to, in the same words as `value`, when
+   *  the filter has changed from it since; null otherwise. */
+  original: string | null;
   /** The scope in words ("Patient with any Event where"), or null when the
    *  filter is about rows. */
   scope: string | null;
@@ -135,10 +138,11 @@ export function useFilterChips(): ChipInfo[] {
   // against arrive.
   const domains = useDataPackage((s) => s.dataFieldDomains);
   const scopes = useDataFilters((s) => s.filterScopes);
+  const agentSelections = useDataFilters((s) => s.agentSelections);
 
   return useMemo<ChipInfo[]>(() => {
     const dpState = dataPackageStore.getState();
-    return filters.flatMap(({ id, origin, selection }) =>
+    const format = (selection: DataSelection) =>
       formatSelectionFields(
         selection,
         (field) => dpState.getFieldLabel(selection.dataSourceKey, field),
@@ -150,16 +154,48 @@ export function useFilterChips(): ChipInfo[] {
           return (domain as { values?: unknown[] } | undefined)?.values;
         },
         (field) => dpState.getTimeFormat(selection.dataSourceKey, field),
-      ).map(({ label, value }) => ({
+      );
+    return filters.flatMap(({ id, origin, selection }) => {
+      const fields = Object.keys(selection.selection ?? {});
+      return format(selection).map(({ label, value }, i) => ({
         id,
         origin,
         dataSourceKey: selection.dataSourceKey,
         type: selection.type,
         label,
         value,
+        original: originalValue(agentSelections[id], selection, fields[i], value, format),
         scope: scopePhrase(scopes[id], selection.dataSourceKey),
         selection,
-      })),
-    );
-  }, [filters, dataPackageStore, domains, scopes]);
+      }));
+    });
+  }, [filters, dataPackageStore, domains, scopes, agentSelections]);
+}
+
+/** Same values, in any order. */
+function sameValues(a: unknown, b: unknown): boolean {
+  const key = (v: unknown) => JSON.stringify(Array.isArray(v) ? v.map(String).sort() : v);
+  return key(a) === key(b);
+}
+
+/**
+ * The chip text of what the agent set `field` to, when the filter holds
+ * something else now; otherwise null. Every value checked and none checked
+ * both read "All" and filter nothing, so one is not a change from the other.
+ */
+export function originalValue(
+  agent: DataSelection | undefined,
+  current: DataSelection,
+  field: string | undefined,
+  value: string,
+  format: (selection: DataSelection) => { value: string }[],
+): string | null {
+  if (!agent || !field || agent.dataSourceKey !== current.dataSourceKey) return null;
+  const was = (agent.selection as Record<string, unknown> | null)?.[field];
+  if (was === undefined) return null;
+  if (sameValues(was, (current.selection as Record<string, unknown> | null)?.[field])) return null;
+  const text = format({ ...agent, selection: { [field]: was } as DataSelection['selection'] })[0]
+    ?.value;
+  if (text === undefined || (text === 'All' && value === 'All')) return null;
+  return text;
 }

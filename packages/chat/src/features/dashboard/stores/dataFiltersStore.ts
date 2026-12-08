@@ -128,6 +128,9 @@ export interface ExportedFilterState {
   origins: Record<string, 'chat' | 'chart'>;
   /** Where each chart-made filter sits in the chat (`brushAnchors`). */
   anchors: Record<string, number>;
+  /** What the agent last set each column to (`agentSelections`). Absent in
+   *  older exports, whose chips then never read as changed. */
+  agent?: DataSelections;
 }
 
 export interface DataFiltersState {
@@ -166,6 +169,12 @@ export interface DataFiltersState {
    * anchor: that filter's widget is already in its message.
    */
   brushAnchors: Record<string, number>;
+  /**
+   * What the agent last set each column filter to, keyed like
+   * `dataSelections`. A chip whose filter no longer holds this value — the
+   * user edited it, or a chart replaced it — shows it struck through.
+   */
+  agentSelections: DataSelections;
   /** The filter the pointer is on, and which side it is on: its chat widget
    *  highlights for a toolbar hover and its chip for a chat one, while the
    *  chart a brush came from highlights for either. */
@@ -421,12 +430,14 @@ function draftFilters(s: DataFiltersState) {
   const scopes = { ...s.filterScopes };
   const removed = { ...s.removedFilters };
   const anchors = { ...s.brushAnchors };
+  const agent = { ...s.agentSelections };
   const drop = (id: string) => {
     delete next[id];
     delete origins[id];
     delete scopes[id];
     delete removed[id];
     delete anchors[id];
+    delete agent[id];
   };
   const commit = () => ({
     dataSelections: next,
@@ -434,8 +445,9 @@ function draftFilters(s: DataFiltersState) {
     filterScopes: scopes,
     removedFilters: removed,
     brushAnchors: anchors,
+    agentSelections: agent,
   });
-  return { next, origins, scopes, removed, anchors, drop, commit };
+  return { next, origins, scopes, removed, anchors, agent, drop, commit };
 }
 
 export function createDataFiltersStore() {
@@ -451,6 +463,7 @@ export function createDataFiltersStore() {
     appliedFilterOps: {},
     removedFilters: {},
     brushAnchors: {},
+    agentSelections: {},
     hoveredFilter: null,
 
     getValidDataSelections: (validate: ValidateFilterFn): DataSelections => {
@@ -465,7 +478,7 @@ export function createDataFiltersStore() {
 
     syncFiltersFromMessages: (messages: Message[], validate: ValidateFilterFn, links = []) => {
       const state = get();
-      const { next, origins, scopes, removed, anchors, drop, commit } = draftFilters(state);
+      const { next, origins, scopes, removed, anchors, agent, drop, commit } = draftFilters(state);
       const applied = { ...state.appliedFilterOps };
       // `message-filter-{i}-{j}` -> the column its add set, so a modify or
       // remove naming the old id (sessions before column keys) still lands.
@@ -480,6 +493,7 @@ export function createDataFiltersStore() {
       // so a chart that made it no longer anchors it in the chat.
       const define = (id: string, selection: DataSelection, scope?: FilterScope | null) => {
         next[id] = selection;
+        agent[id] = selection;
         origins[id] = 'chat';
         setScope(id, scope);
         delete removed[id];
@@ -548,6 +562,7 @@ export function createDataFiltersStore() {
           'chat' | 'chart'
         >,
         anchors: Object.fromEntries(Object.entries(get().brushAnchors).filter(isColumn)),
+        agent: Object.fromEntries(Object.entries(get().agentSelections).filter(isColumn)),
       };
     },
 
@@ -580,6 +595,7 @@ export function createDataFiltersStore() {
         },
         appliedFilterOps: { ...s.appliedFilterOps, ...applied },
         brushAnchors: { ...s.brushAnchors, ...byColumn(exported.anchors) },
+        agentSelections: { ...s.agentSelections, ...byColumn(exported.agent ?? {}) },
       }));
     },
 
@@ -713,8 +729,10 @@ export function createDataFiltersStore() {
         else delete scopes[target];
         delete removed[target];
         if (column) {
+          // The host's now: its value is not a change the user made.
           origins[column] = 'host';
           delete anchors[column];
+          delete draft.agent[column];
         }
         changed = true;
       }
@@ -740,6 +758,7 @@ export function createDataFiltersStore() {
           appliedFilterOps: {},
           removedFilters: {},
           brushAnchors: {},
+          agentSelections: {},
         };
       });
     },

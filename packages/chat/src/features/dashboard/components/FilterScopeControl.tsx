@@ -33,14 +33,15 @@ export function FilterScopeControl({
       .setFilterScope(filterId, value === 'rows' ? null : { entity: subject, match: value });
 
   return (
-    <div className="udi:flex udi:flex-wrap udi:items-center udi:gap-x-2 udi:gap-y-1 udi:px-2 udi:pt-1 udi:text-xs">
-      <span className="udi:text-muted-foreground" id={`${filterId}-scope`}>
-        Match per {subject}:
+    <div className="udi:flex udi:flex-col udi:gap-1 udi:text-xs">
+      <span className="udi:font-semibold udi:text-udi-text-secondary" id={`${filterId}-scope`}>
+        Match per {subject}
       </span>
+      {/* A segmented control, as the design's tab list. */}
       <div
         role="radiogroup"
         aria-labelledby={`${filterId}-scope`}
-        className="udi:inline-flex udi:overflow-hidden udi:rounded-md udi:border"
+        className="udi:inline-flex udi:w-fit udi:gap-0.5 udi:rounded-lg udi:bg-secondary udi:p-0.5"
       >
         {SCOPE_OPTIONS.map((value) => (
           <button
@@ -50,17 +51,17 @@ export function FilterScopeControl({
             aria-checked={current === value}
             onClick={() => choose(value)}
             className={cn(
-              'udi:px-2 udi:py-0.5 udi:not-first:border-l',
+              'udi:rounded-lg udi:border udi:px-2 udi:py-0.5 udi:text-sm udi:outline-none udi:focus-visible:shadow-udi-focus',
               current === value
-                ? 'udi:bg-primary udi:text-primary-foreground'
-                : 'udi:hover:bg-muted',
+                ? 'udi:border-input udi:bg-background udi:font-medium udi:text-foreground'
+                : 'udi:border-transparent udi:text-udi-text-secondary udi:hover:bg-udi-secondary-hover',
             )}
           >
             {value}
           </button>
         ))}
       </div>
-      <span className="udi:w-full udi:text-muted-foreground">
+      <span className="udi:text-muted-foreground">
         {scopePhrase(scope, entity) ?? `Keeps the matching ${entity} rows.`}
       </span>
     </div>

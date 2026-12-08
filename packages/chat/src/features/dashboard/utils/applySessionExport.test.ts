@@ -255,6 +255,7 @@ describe('applySessionExport — filters', () => {
       removed: [],
       origins: {},
       anchors: {},
+      agent: {},
     });
   });
 });

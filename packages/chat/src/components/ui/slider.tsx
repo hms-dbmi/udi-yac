@@ -3,6 +3,7 @@ import { Slider as SliderPrimitive } from '@base-ui/react/slider';
 
 import { cn } from '@/lib/utils';
 
+/** A horizontal slider in the design's Range Slider look (vertical is not styled). */
 function Slider({
   className,
   defaultValue,
@@ -18,7 +19,7 @@ function Slider({
 
   return (
     <SliderPrimitive.Root
-      className={cn('udi:data-horizontal:w-full udi:data-vertical:h-full', className)}
+      className={cn('udi:w-full', className)}
       data-slot="slider"
       defaultValue={defaultValue}
       value={value}
@@ -27,21 +28,23 @@ function Slider({
       thumbAlignment="edge"
       {...props}
     >
-      <SliderPrimitive.Control className="udi:relative udi:flex udi:w-full udi:touch-none udi:items-center udi:select-none udi:data-disabled:opacity-50 udi:data-vertical:h-full udi:data-vertical:min-h-40 udi:data-vertical:w-auto udi:data-vertical:flex-col">
+      <SliderPrimitive.Control className="udi:relative udi:flex udi:w-full udi:touch-none udi:items-center udi:select-none udi:data-disabled:opacity-50">
         <SliderPrimitive.Track
           data-slot="slider-track"
-          className="udi:relative udi:grow udi:overflow-hidden udi:rounded-full udi:bg-border udi:select-none udi:data-horizontal:h-1.5 udi:data-horizontal:w-full udi:data-vertical:h-full udi:data-vertical:w-1.5"
+          className="udi:relative udi:grow udi:overflow-hidden udi:rounded-lg udi:border udi:border-input udi:bg-secondary udi:select-none udi:h-6 udi:w-full"
         >
+          {/* The design's range: Opacity/Primary50 over the background, between
+              two bar handles. */}
           <SliderPrimitive.Indicator
             data-slot="slider-range"
-            className="udi:bg-primary udi:select-none udi:data-horizontal:h-full udi:data-vertical:w-full"
+            className="udi:bg-udi-primary-active udi:select-none"
           />
         </SliderPrimitive.Track>
         {Array.from({ length: _values.length }, (_, index) => (
           <SliderPrimitive.Thumb
             data-slot="slider-thumb"
             key={index}
-            className="udi:relative udi:block udi:size-3 udi:shrink-0 udi:rounded-full udi:border udi:border-ring udi:bg-white udi:ring-ring/50 udi:transition-[color,box-shadow] udi:select-none udi:after:absolute udi:after:-inset-2 udi:hover:ring-3 udi:focus-visible:ring-3 udi:focus-visible:outline-hidden udi:active:ring-3 udi:disabled:pointer-events-none udi:disabled:opacity-50"
+            className="udi:relative udi:block udi:shrink-0 udi:rounded-sm udi:bg-primary udi:transition-shadow udi:select-none udi:after:absolute udi:after:-inset-2 udi:hover:shadow-udi-focus udi:focus-visible:shadow-udi-focus udi:focus-visible:outline-hidden udi:active:shadow-udi-focus udi:disabled:pointer-events-none udi:disabled:opacity-50 udi:h-5 udi:w-1"
           />
         ))}
       </SliderPrimitive.Control>

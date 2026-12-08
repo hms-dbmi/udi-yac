@@ -37,16 +37,17 @@ export function FilterTarget({
   if (!tweakable) {
     // Inline text rather than flex items, so a long label wraps between words.
     return (
-      // One muted line of one weight; only the names step up to the text color.
-      <p className="udi:text-sm udi:text-muted-foreground">
+      // The design's panel heading (Label/Small): one muted line, only the
+      // names stepping up a shade.
+      <p className="udi:text-xs udi:font-semibold udi:text-muted-foreground">
         Filtering{' '}
-        <span className="udi:text-foreground" title={entity}>
+        <span className="udi:text-udi-text-secondary" title={entity}>
           {getEntityLabel(entity)}
         </span>
         {field && (
           <>
             {' › '}
-            <span className="udi:text-foreground" title={field}>
+            <span className="udi:text-udi-text-secondary" title={field}>
               {getFieldLabel(entity, field)}
             </span>
           </>

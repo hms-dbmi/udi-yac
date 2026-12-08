@@ -114,7 +114,7 @@ export function DashboardPanel({ seeding = false }: { seeding?: boolean }) {
                   // card lands below it instead of underneath (scrollIntoViewport).
                   data-scroll-sticky-top
                   className={cn(
-                    'udi:sticky udi:top-0 udi:z-10 udi:bg-muted udi:pt-2 udi:pb-1 udi:transition-shadow',
+                    'udi:sticky udi:top-0 udi:z-10 udi:bg-muted udi:pt-4 udi:pb-1.5 udi:transition-shadow',
                     isStuck && 'udi:shadow-md',
                   )}
                 >
