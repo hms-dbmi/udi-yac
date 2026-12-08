@@ -12,7 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import type { UDIPluginCohort, UDIPluginQuery } from '@/types/plugins';
 import type { PluginCard } from '../stores/dashboardStore';
-import { pluginQuery, resolveCohorts } from '../utils/pluginCohorts';
+import { pluginQuery, readSplitBy, resolveCohorts } from '../utils/pluginCohorts';
 
 /**
  * A plugin's component, given what the agent asked for, the tab's cohorts and
@@ -32,6 +32,8 @@ export function PluginView({ card }: { card: PluginCard }) {
   const [cohorts, setCohorts] = useState<UDIPluginCohort[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const subject = plugin?.subject;
+  // Keyed by value, so a new args object with the same split reuses the cohorts.
+  const splitKey = JSON.stringify(readSplitBy(card.args));
 
   useEffect(() => {
     if (!subject || loadingPhase !== 'ready') return;
@@ -42,6 +44,7 @@ export function PluginView({ card }: { card: PluginCard }) {
         { dashboard: dashboardStore, dataFilters: dataFiltersStore, dataPackage: dataPackageStore },
         scope,
         subject,
+        JSON.parse(splitKey),
       )
         .then((next) => {
           if (stale) return;
@@ -58,6 +61,7 @@ export function PluginView({ card }: { card: PluginCard }) {
     };
   }, [
     subject,
+    splitKey,
     loadingPhase,
     scope,
     dataSelections,
