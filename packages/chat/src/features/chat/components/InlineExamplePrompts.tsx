@@ -1,5 +1,4 @@
-import { Lightbulb } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { ChevronRight, Sparkles } from 'lucide-react';
 import { useExamplePrompts } from '../hooks/useExamplePrompts';
 
 interface InlineExamplePromptsProps {
@@ -23,30 +22,24 @@ export function InlineExamplePrompts({
 
   if (examplePrompts.length === 0) return null;
 
-  // Same bubble shell as an assistant MessageBubble; options styled like
-  // ClarifyVariable's candidates.
+  // Plain text like an assistant reply, each prompt a row of the design's
+  // Question Prompt.
   return (
-    <div className="udi:flex udi:justify-start">
-      <div className="udi:max-w-[85%] udi:min-w-0 udi:rounded-lg udi:bg-muted udi:px-3 udi:py-2">
-        <p className="udi:mb-2 udi:flex udi:items-center udi:gap-1.5 udi:text-sm">
-          <Lightbulb className="udi:h-3.5 udi:w-3.5 udi:shrink-0 udi:text-muted-foreground" />
-          Try asking one of these:
-        </p>
-        <div className="udi:flex udi:flex-col udi:items-start udi:gap-1.5">
-          {examplePrompts.map((prompt, i) => (
-            <Button
-              key={i}
-              variant="outline"
-              size="sm"
-              className="udi:h-auto udi:max-w-full udi:whitespace-normal udi:px-2.5 udi:py-1.5 udi:text-left udi:font-normal"
-              onClick={() => onExampleClick(prompt)}
-              disabled={isLoading}
-            >
-              {prompt}
-            </Button>
-          ))}
-        </div>
-      </div>
+    <div className="udi:flex udi:flex-col udi:gap-2">
+      <p className="udi:text-sm">Try asking one of these:</p>
+      {examplePrompts.map((prompt, i) => (
+        <button
+          key={i}
+          type="button"
+          className="udi:flex udi:items-center udi:gap-1.5 udi:rounded-lg udi:border udi:border-input udi:bg-background udi:px-2 udi:py-3 udi:text-left udi:text-sm udi:leading-4 udi:outline-none udi:transition-colors udi:hover:bg-udi-surface-hover udi:focus-visible:border-primary udi:focus-visible:shadow-udi-focus udi:disabled:pointer-events-none udi:disabled:opacity-50"
+          onClick={() => onExampleClick(prompt)}
+          disabled={isLoading}
+        >
+          <Sparkles aria-hidden className="udi:m-0.5 udi:size-5 udi:shrink-0" />
+          <span className="udi:min-w-0 udi:flex-1">{prompt}</span>
+          <ChevronRight aria-hidden className="udi:size-6 udi:shrink-0" />
+        </button>
+      ))}
     </div>
   );
 }

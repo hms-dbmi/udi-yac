@@ -5,8 +5,7 @@ import { diagnoseFilter, type FilterProbe } from '@/features/data-package';
 import {
   canonicalColumn,
   columnFilterKey,
-  FilterCollapsible,
-  FilterControls,
+  FilterCard,
   extractFilterOperationsFromMessage,
   isFilterDefinition,
 } from '@/features/dashboard';
@@ -136,9 +135,5 @@ export function FilterComponent({
     );
   }
 
-  return (
-    <FilterCollapsible filterId={filterKey} selection={dataSelection}>
-      <FilterControls filterId={filterKey} selection={dataSelection} tweakable={tweakable} />
-    </FilterCollapsible>
-  );
+  return <FilterCard filterId={filterKey} selection={dataSelection} tweakable={tweakable} />;
 }

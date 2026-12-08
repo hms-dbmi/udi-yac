@@ -75,11 +75,10 @@ export function MessageList({
             })}
             {interjectionsUpTo(Infinity)}
             {isLoading && (
-              <div className="udi:flex udi:justify-start">
-                <div className="udi:bg-muted udi:rounded-lg udi:px-4 udi:py-3">
-                  <Loader2 className="udi:h-4 udi:w-4 udi:animate-spin udi:text-muted-foreground" />
-                </div>
-              </div>
+              <Loader2
+                aria-label="Waiting for a reply"
+                className="udi:size-4 udi:animate-spin udi:text-muted-foreground"
+              />
             )}
           </div>
         </div>

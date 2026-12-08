@@ -77,6 +77,8 @@
   --color-udi-primary-deep: var(--ds-accents-primary-hover);
   /* A pressed or focused filter chip: Opacity/Primary25 over the background. */
   --color-udi-primary-tint: color-mix(in srgb, var(--primary), var(--background) 75%);
+  /* The user's chat bubble (Semantic/Message Background, cyan). */
+  --color-udi-message: var(--ds-semantic-message-background);
   /* A filter the user changed from the agent's value (Info/Warning). */
   --color-udi-warning: var(--ds-info-warning-default);
   --color-udi-warning-strong: var(--ds-info-warning-hover);

@@ -1,32 +1,27 @@
 import type { ReactNode } from 'react';
-import { FilterCollapsible, FilterControls, type BrushFilter } from '@/features/dashboard';
+import { FilterCard, type BrushFilter } from '@/features/dashboard';
 import { FilterComponent } from '@/features/tool-calls';
 import type { Message } from '@/types/messages';
 
-/** A filter item laid out like an assistant bubble, so it reads as a chat message. */
+/** A filter item laid out like an assistant reply, so it reads as a chat message. */
 function FilterBubble({ children }: { children: ReactNode }) {
   return (
-    <div data-message className="udi:flex udi:scroll-mt-6 udi:justify-start">
-      <div className="udi:max-w-[85%] udi:min-w-0 udi:rounded-lg udi:bg-muted udi:px-3 udi:py-2 udi:wrap-break-word">
-        {children}
-      </div>
+    <div data-message className="udi:scroll-mt-6 udi:py-1">
+      {children}
     </div>
   );
 }
 
 /**
  * The chat's adjustment widget for a filter a chart created, presented like an
- * LLM-originated `FilterData` filter — collapsing it removes the filter,
- * expanding restores it cleared. A chart's clicks and brushes are written into
+ * LLM-originated `FilterData` filter. A chart's clicks and brushes are written into
  * the column filters, not the conversation, so these never leak into the LLM
  * message history. MessageList places each where the chart made it.
  */
 export function BrushFilterWidget({ brush }: { brush: BrushFilter }) {
   return (
     <FilterBubble>
-      <FilterCollapsible filterId={brush.id} selection={brush.selection}>
-        <FilterControls filterId={brush.id} selection={brush.selection} tweakable={false} />
-      </FilterCollapsible>
+      <FilterCard filterId={brush.id} selection={brush.selection} tweakable={false} />
     </FilterBubble>
   );
 }

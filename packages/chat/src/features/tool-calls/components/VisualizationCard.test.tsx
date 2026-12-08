@@ -15,7 +15,12 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { UDIChatProvider, useDashboard, useDashboardStore } from '@/app/UDIChatContext';
+import {
+  UDIChatProvider,
+  useDashboard,
+  useDashboardStore,
+  useMemoryBankStore,
+} from '@/app/UDIChatContext';
 import type { DashboardState } from '@/features/dashboard';
 import type { UDIGrammar } from 'udi-toolkit/react';
 import { VisualizationCard } from './VisualizationCard';
@@ -230,5 +235,41 @@ describe('VisualizationCard — tweaked-fields notice', () => {
       'Cohort breakdown',
     );
     expect(screen.getByText(/Renamed to/)).toBeTruthy();
+  });
+});
+
+describe('VisualizationCard — closed', () => {
+  function ClosingHarness() {
+    const store = useDashboardStore();
+    const memoryBank = useMemoryBankStore();
+    useEffect(() => {
+      dashboard = store;
+      store
+        .getState()
+        .addActiveVisualization(0, 0, countBySex, 'prompt', null, 'Donor Count by Sex');
+      store.getState().closeVisualization('0-0', memoryBank);
+    }, [store, memoryBank]);
+    const active = useDashboard((s) => s.activeVisualizations.has('0-0'));
+    return (
+      <VisualizationCard spec={countBySex} isActive={active} messageIndex={0} toolCallIndex={0} />
+    );
+  }
+
+  it('strikes a closed chart through, and Restore puts it back on the dashboard', async () => {
+    const user = userEvent.setup();
+    render(
+      <UDIChatProvider>
+        <ClosingHarness />
+      </UDIChatProvider>,
+    );
+    expect(await screen.findByText('Closed, in the memory bank')).toBeTruthy();
+    expect(screen.getByText(ASSISTANT_TITLE).tagName).toBe('S');
+
+    await user.click(screen.getByRole('button', { name: 'Restore' }));
+
+    expect(dashboard.getState().activeVisualizations.has('0-0')).toBe(true);
+    expect(
+      await screen.findByRole('button', { name: `Visualization Added: ${ASSISTANT_TITLE}` }),
+    ).toBeTruthy();
   });
 });

@@ -5,6 +5,7 @@ import {
   useConversationStore,
   useDataPackage,
   useGlobalStore,
+  useIssueReporting,
 } from '@/app/UDIChatContext';
 import { ChatInput } from './ChatInput';
 import { ApiKeyInput } from './ApiKeyInput';
@@ -61,6 +62,7 @@ export function ChatPanel({
   const dataReady = loadingPhase === 'ready';
   const { handleReset } = useResetHandlers();
   const [showSystemPrompts, setShowSystemPrompts] = useState(false);
+  const issueReporting = useIssueReporting();
 
   // Single entry point for every send path (ChatInput, example prompts in
   // ChatHeaderBar, suggested follow-ups in MessageList). If the data package
@@ -163,6 +165,22 @@ export function ChatPanel({
         <ApiKeyInput onSubmit={onSetApiKey} />
       ) : (
         <ChatInput onSend={handleSend} disabled={isLoading} />
+      )}
+      {issueReporting ? (
+        <p className="udi:px-3 udi:py-2 udi:text-center udi:text-xs udi:text-udi-text-secondary">
+          Something looking wrong?{' '}
+          {/* 'menu': the report the reader opens themselves, which is what the
+              agent's report model knows it as. */}
+          <button
+            type="button"
+            onClick={() => globalStore.getState().openIssueReport('', 'menu')}
+            className="udi:font-semibold udi:text-primary udi:underline-offset-2 udi:hover:underline"
+          >
+            Send Feedback
+          </button>
+        </p>
+      ) : (
+        <div className="udi:h-3" />
       )}
     </div>
   );
