@@ -38,7 +38,9 @@ export const rendererLabel = (r: Renderer) => RENDERER_LABEL[r];
 
 const num = (v: unknown): number | null => {
   if (v == null) return null;
-  const m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/);
+  const m = String(v)
+    .replace(/,/g, '')
+    .match(/-?\d+(\.\d+)?/);
   return m ? Number(m[0]) : null;
 };
 
@@ -52,7 +54,10 @@ export function slotsForEvent(
   cohort: CohortStats,
 ): ViewSlot[] {
   const day = event.time.startDay;
-  const rel = day == null ? 'an undated point' : `day ${day} (age), ${day - anchorDay >= 0 ? '+' : '−'}${human(Math.abs(day - anchorDay))} from diagnosis`;
+  const rel =
+    day == null
+      ? 'an undated point'
+      : `day ${day} (age), ${day - anchorDay >= 0 ? '+' : '−'}${human(Math.abs(day - anchorDay))} from diagnosis`;
   const slots: ViewSlot[] = [];
 
   const isDisease =
@@ -118,7 +123,9 @@ export function slotsForEvent(
 
   if (event.eventType === 'chemotherapy') {
     const dur =
-      event.time.startDay != null && event.time.endDay != null ? event.time.endDay - event.time.startDay : null;
+      event.time.startDay != null && event.time.endDay != null
+        ? event.time.endDay - event.time.startDay
+        : null;
     slots.push({
       renderer: 'yac',
       scope: 'cohort',
@@ -146,7 +153,8 @@ export function slotsForEvent(
       renderer: 'yac',
       scope: 'cohort',
       title: 'early or late, for this diagnosis?',
-      receives: 'a udi-grammar spec over event_level: time from diagnosis to first relapse, this patient marked',
+      receives:
+        'a udi-grammar spec over event_level: time from diagnosis to first relapse, this patient marked',
       ready: true,
       cohort: ref(cohort.timeToFirstRelapse, d, d != null ? human(d) : null),
     });
@@ -158,7 +166,8 @@ export function slotsForEvent(
       renderer: 'yac',
       scope: 'cohort',
       title: 'against the cohort’s survival',
-      receives: 'a udi-grammar spec over event_level + patient_level: survival from diagnosis, this patient marked',
+      receives:
+        'a udi-grammar spec over event_level + patient_level: survival from diagnosis, this patient marked',
       ready: true,
       cohort: ref(cohort.survivalFromDx, d, d != null ? human(d) : null),
     });
@@ -183,8 +192,16 @@ export function slotsForCourse(band: CourseBand, cohort: CohortStats): ViewSlot[
       title: question,
       receives: `a udi-grammar spec over event_level: the interval between consecutive index events, ${COURSE_KIND_LABEL[band.kind]} courses only, across ${cohort.patientsScanned.toLocaleString()} patients, this one marked`,
       ready: dist.values.length > 0,
-      blocker: dist.values.length ? undefined : 'no other patient in this drop has a closed course of this kind.',
-      cohort: dist.values.length ? ref(dist, band.openEnd ? null : dur, band.openEnd ? 'still open at the end of the record' : human(dur)) : undefined,
+      blocker: dist.values.length
+        ? undefined
+        : 'no other patient in this drop has a closed course of this kind.',
+      cohort: dist.values.length
+        ? ref(
+            dist,
+            band.openEnd ? null : dur,
+            band.openEnd ? 'still open at the end of the record' : human(dur),
+          )
+        : undefined,
     },
   ];
   return slots;
@@ -195,7 +212,13 @@ export function summarize(ref: CohortRef): string | null {
   if (!dist.values.length) return null;
   const med = median(dist.values);
   const pct = mark == null ? null : percentile(dist.values, mark);
-  const medText = med == null ? '' : `median ${dist.unit === 'days' ? human(med) : `${Math.round(med).toLocaleString()} ${dist.unit}`}`;
-  const pctText = pct == null ? '' : `, this one at the ${pct}${pct % 10 === 1 && pct !== 11 ? 'st' : pct % 10 === 2 && pct !== 12 ? 'nd' : pct % 10 === 3 && pct !== 13 ? 'rd' : 'th'} centile`;
+  const medText =
+    med == null
+      ? ''
+      : `median ${dist.unit === 'days' ? human(med) : `${Math.round(med).toLocaleString()} ${dist.unit}`}`;
+  const pctText =
+    pct == null
+      ? ''
+      : `, this one at the ${pct}${pct % 10 === 1 && pct !== 11 ? 'st' : pct % 10 === 2 && pct !== 12 ? 'nd' : pct % 10 === 3 && pct !== 13 ? 'rd' : 'th'} centile`;
   return `n = ${dist.values.length.toLocaleString()}, ${medText}${pctText}`;
 }
