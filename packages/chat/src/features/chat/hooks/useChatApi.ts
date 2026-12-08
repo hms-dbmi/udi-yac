@@ -2,12 +2,15 @@ import { useCallback, useRef, useState } from 'react';
 import { queryLLM, type QueryConfig, type ToolCallResponse } from '../api/completions';
 import {
   useConversationStore,
+  useDashboardStore,
   useDataFiltersStore,
   useDataPackageStore,
   useGlobalStore,
+  useMemoryBankStore,
   useTracker,
 } from '@/app/UDIChatContext';
-import { agentFilterState, selectFilters } from '@/features/dashboard';
+import { agentDashboardState, agentFilterState, selectFilters } from '@/features/dashboard';
+import type { UpdateDashboardArgs } from '@/features/tool-calls';
 import { generateEventId } from '@/lib/utils';
 import type { Message } from '@/types/messages';
 
@@ -41,6 +44,8 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
   const conversationStore = useConversationStore();
   const dataPackageStore = useDataPackageStore();
   const dataFiltersStore = useDataFiltersStore();
+  const dashboardStore = useDashboardStore();
+  const memoryBankStore = useMemoryBankStore();
   const globalStore = useGlobalStore();
   const trackEvent = useTracker();
   // The most recently minted turnId — reused by `retryLastUserMessage` so
@@ -70,6 +75,8 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
         messages,
         dpState.dimensionLinks,
       );
+      // Likewise the charts: the transcript still holds every closed one.
+      const dashboard = agentDashboardState(dashboardStore.getState(), memoryBankStore.getState());
       const hadUserKey = !!config.openAiKey;
       const startedAt = performance.now();
       // A reset or an import while this is in flight starts another
@@ -92,6 +99,7 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
           dpState.dataDomainsString,
           conversationId,
           filters,
+          dashboard,
           controller.signal,
         );
         if (isStale()) return;
@@ -128,15 +136,29 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
           });
         }
 
-        // The user asked to report something: open the form straight away. Only
-        // here, on the live response, so replaying the transcript (a reload, a
-        // session import) never pops it; the chat card stays as the way back.
-        const offer = toolCalls.find((tc) => tc.name === 'OfferIssueReport');
-        if (config.issueReporting && offer?.arguments.user_requested === true) {
-          const summary = offer.arguments.summary;
-          globalStore
-            .getState()
-            .openIssueReport(typeof summary === 'string' ? summary : '', 'chat');
+        // UI actions run only here, on the live response, so replaying the
+        // transcript (a reload, a session import) never repeats them; each
+        // one's chat card stays as the way back.
+        for (const tc of toolCalls) {
+          if (tc.name === 'OfferIssueReport') {
+            // The user asked to report something: open the form straight away.
+            if (config.issueReporting && tc.arguments.user_requested === true) {
+              const summary = tc.arguments.summary;
+              globalStore
+                .getState()
+                .openIssueReport(typeof summary === 'string' ? summary : '', 'chat');
+            }
+          } else if (tc.name === 'UpdateDashboard') {
+            const { close, restore } = tc.arguments as Partial<UpdateDashboardArgs>;
+            const dashboard = dashboardStore.getState();
+            for (const { key } of close ?? []) dashboard.closeVisualization(key, memoryBankStore);
+            for (const { key } of restore ?? []) {
+              dashboard.restoreFromMemoryBank(key, memoryBankStore, dataPackageStore);
+            }
+          } else if (tc.name === 'ResetConversation') {
+            // Only the confirmation: nothing resets unless the user accepts.
+            globalStore.getState().setResetConfirmOpen(true);
+          }
         }
 
         if (toolCalls.some(isBudgetExceededRebuff)) {
@@ -163,6 +185,8 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
       conversationStore,
       dataPackageStore,
       dataFiltersStore,
+      dashboardStore,
+      memoryBankStore,
       globalStore,
       onQuotaRebuff,
       onNormalResponse,
