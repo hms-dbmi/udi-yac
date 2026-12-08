@@ -266,6 +266,7 @@ describe('DashboardCard — a chart that fails to draw', () => {
       <ChatPanel
         config={{ apiBaseUrl: '/api/yac' }}
         needsApiKey={false}
+        allowApiKey={false}
         hasApiKey={false}
         userKeyQuotaExceeded={false}
         pendingQuotaRetry={false}
