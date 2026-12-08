@@ -7,9 +7,17 @@ import {
   useDataPackageStore,
   useGlobalStore,
   useMemoryBankStore,
+  usePlugins,
+  useTabId,
+  useTabsStore,
   useTracker,
 } from '@/app/UDIChatContext';
-import { agentDashboardState, agentFilterState, selectFilters } from '@/features/dashboard';
+import {
+  agentDashboardState,
+  agentFilterState,
+  openReplyTab,
+  selectFilters,
+} from '@/features/dashboard';
 import type { UpdateDashboardArgs } from '@/features/tool-calls';
 import { generateEventId } from '@/lib/utils';
 import type { Message } from '@/types/messages';
@@ -31,6 +39,8 @@ interface UseChatApiOptions {
   onNormalResponse?: () => void;
 }
 
+const NONE: ReadonlySet<string> = new Set();
+
 function isBudgetExceededRebuff(tc: ToolCallResponse): boolean {
   if (tc.name !== 'Rebuff') return false;
   const reason = (tc.arguments as { reason?: unknown }).reason;
@@ -39,15 +49,21 @@ function isBudgetExceededRebuff(tc: ToolCallResponse): boolean {
 
 export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {}) {
   const { onQuotaRebuff, onNormalResponse } = options;
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // Per tab, so a reply awaited in one tab never locks the chat in another.
+  const [pendingTabs, setPendingTabs] = useState(NONE);
+  const [failure, setFailure] = useState<{ tabId: string; message: string } | null>(null);
   const conversationStore = useConversationStore();
   const dataPackageStore = useDataPackageStore();
   const dataFiltersStore = useDataFiltersStore();
   const dashboardStore = useDashboardStore();
   const memoryBankStore = useMemoryBankStore();
   const globalStore = useGlobalStore();
+  const tabsStore = useTabsStore();
+  const tabId = useTabId();
+  const plugins = usePlugins();
   const trackEvent = useTracker();
+  const isLoading = pendingTabs.has(tabId);
+  const error = failure?.tabId === tabId ? failure.message : null;
   // The most recently minted turnId — reused by `retryLastUserMessage` so
   // a retry's `response_received` pairs back to the originating
   // `message_sent` instead of orphaning. Generated per-send in
@@ -80,16 +96,22 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
       const hadUserKey = !!config.openAiKey;
       const startedAt = performance.now();
       // A reset or an import while this is in flight starts another
-      // conversation: abort the request, and never add its reply to the new one.
+      // conversation, and closing the tab ends this one: abort the request,
+      // and never add its reply anywhere.
       const { conversationId } = conversationStore.getState();
-      const isStale = () => conversationStore.getState().conversationId !== conversationId;
+      const isStale = () =>
+        conversationStore.getState().conversationId !== conversationId ||
+        !tabsStore.getState().getTab(tabId);
       const controller = new AbortController();
       const unsubscribe = conversationStore.subscribe((state) => {
         if (state.conversationId !== conversationId) controller.abort();
       });
+      const unsubscribeTabs = tabsStore.subscribe((state) => {
+        if (!state.getTab(tabId)) controller.abort();
+      });
 
-      setIsLoading(true);
-      setError(null);
+      setPendingTabs((tabs) => new Set(tabs).add(tabId));
+      setFailure((f) => (f?.tabId === tabId ? null : f));
 
       try {
         const { toolCalls, usage } = await queryLLM(
@@ -104,8 +126,14 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
         );
         if (isStale()) return;
 
-        conversationStore.getState().addUsage(usage);
-        conversationStore.getState().addMessage({
+        // A reply that opens a tab lands in a fork of this one; this tab keeps
+        // a chip that leads there.
+        const opened = openReplyTab(tabsStore, tabId, toolCalls, plugins);
+        const target = opened
+          ? (tabsStore.getState().getTab(opened.tabId)?.conversation ?? conversationStore)
+          : conversationStore;
+        target.getState().addUsage(usage);
+        target.getState().addMessage({
           role: 'assistant',
           content: '',
           // `meta` carries the template provenance a RenderVisualization was
@@ -115,6 +143,21 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
             function: { name: tc.name, arguments: tc.arguments, meta: tc.meta },
           })),
         });
+        if (opened) {
+          conversationStore.getState().addMessage({
+            role: 'assistant',
+            content: '',
+            tool_calls: [
+              {
+                function: {
+                  name: 'OpenTab',
+                  arguments: { title: opened.title },
+                  meta: { tabId: opened.tabId },
+                },
+              },
+            ],
+          });
+        }
 
         const durationMs = Math.round(performance.now() - startedAt);
         const toolCallNames = toolCalls.map((tc) => tc.name);
@@ -149,15 +192,22 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
                 .openIssueReport(typeof summary === 'string' ? summary : '', 'chat');
             }
           } else if (tc.name === 'UpdateDashboard') {
+            // On the tab the reply landed in: a new one, if it opened a tab.
+            const replyTab = opened ? tabsStore.getState().getTab(opened.tabId) : undefined;
+            const bank = replyTab?.memoryBank ?? memoryBankStore;
+            const dashboard = (replyTab?.dashboard ?? dashboardStore).getState();
             const { close, restore } = tc.arguments as Partial<UpdateDashboardArgs>;
-            const dashboard = dashboardStore.getState();
-            for (const { key } of close ?? []) dashboard.closeVisualization(key, memoryBankStore);
+            for (const { key } of close ?? []) dashboard.closeVisualization(key, bank);
             for (const { key } of restore ?? []) {
-              dashboard.restoreFromMemoryBank(key, memoryBankStore, dataPackageStore);
+              dashboard.restoreFromMemoryBank(key, bank, dataPackageStore);
             }
           } else if (tc.name === 'ResetConversation') {
             // Only the confirmation: nothing resets unless the user accepts.
-            globalStore.getState().setResetConfirmOpen(true);
+            // The dialog resets the tab on screen, so only while that is still
+            // the tab that asked; the chat card stays as the way back.
+            if (!opened && tabsStore.getState().activeTabId === tabId) {
+              globalStore.getState().setResetConfirmOpen(true);
+            }
           }
         }
 
@@ -169,7 +219,7 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
       } catch (e) {
         if (isStale()) return;
         const message = e instanceof Error ? e.message : String(e);
-        setError(message);
+        setFailure({ tabId, message });
         trackEvent('request_failed', {
           turnId,
           durationMs: Math.round(performance.now() - startedAt),
@@ -177,7 +227,12 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
         });
       } finally {
         unsubscribe();
-        setIsLoading(false);
+        unsubscribeTabs();
+        setPendingTabs((tabs) => {
+          const rest = new Set(tabs);
+          rest.delete(tabId);
+          return rest;
+        });
       }
     },
     [
@@ -188,6 +243,9 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
       dashboardStore,
       memoryBankStore,
       globalStore,
+      tabsStore,
+      tabId,
+      plugins,
       onQuotaRebuff,
       onNormalResponse,
       trackEvent,
@@ -210,12 +268,12 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
       // ChatPanel flushes the queue on loadingPhase === 'ready'.
       if (dataPackageStore.getState().loadingPhase !== 'ready') {
         queuedTurnIdRef.current = turnId;
-        setIsLoading(true);
+        setPendingTabs((tabs) => new Set(tabs).add(tabId));
         return;
       }
       await runCompletion(conversationStore.getState().messages, turnId);
     },
-    [conversationStore, dataPackageStore, runCompletion, trackEvent, config.openAiKey],
+    [conversationStore, dataPackageStore, runCompletion, trackEvent, config.openAiKey, tabId],
   );
 
   /**
@@ -230,11 +288,11 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
     const turnId = queuedTurnIdRef.current;
     if (!turnId) return;
     queuedTurnIdRef.current = null;
+    // Nothing is in flight before the package is ready, so every pending tab
+    // is a queued one; the request below marks its own.
+    setPendingTabs(NONE);
     const messages = conversationStore.getState().messages;
-    if (messages.length === 0 || messages[messages.length - 1].role !== 'user') {
-      setIsLoading(false);
-      return;
-    }
+    if (messages.length === 0 || messages[messages.length - 1].role !== 'user') return;
     await runCompletion(messages, turnId);
   }, [conversationStore, runCompletion]);
 
@@ -242,12 +300,15 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
    * Drop a queued request and surface an error — used when the data package
    * fails to load, so the queued message doesn't spin forever.
    */
-  const cancelQueuedMessage = useCallback((message: string) => {
-    if (!queuedTurnIdRef.current) return;
-    queuedTurnIdRef.current = null;
-    setIsLoading(false);
-    setError(message);
-  }, []);
+  const cancelQueuedMessage = useCallback(
+    (message: string) => {
+      if (!queuedTurnIdRef.current) return;
+      queuedTurnIdRef.current = null;
+      setPendingTabs(NONE);
+      setFailure({ tabId, message });
+    },
+    [tabId],
+  );
 
   /**
    * Re-run the last user turn. Used after the user enters their own API

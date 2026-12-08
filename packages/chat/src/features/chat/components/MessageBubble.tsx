@@ -28,6 +28,7 @@ const TOOL_CALL_LABELS: Record<string, string> = {
   OfferIssueReport: 'Report an issue',
   UpdateDashboard: 'Dashboard',
   ResetConversation: 'Reset conversation',
+  OpenTab: 'New tab',
 };
 
 export function MessageBubble({ message, messageIndex, onSelectSuggestion }: MessageBubbleProps) {
