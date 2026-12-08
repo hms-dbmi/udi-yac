@@ -132,7 +132,7 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
 
         // A reply that opens a tab lands in a fork of this one; this tab keeps
         // a chip that leads there.
-        const opened = openReplyTab(tabsStore, tabId, toolCalls, plugins);
+        const opened = openReplyTab(tabsStore, tabId, toolCalls);
         const targetTab = opened ? tabsStore.getState().getTab(opened.tabId) : undefined;
         const target = targetTab?.conversation ?? conversationStore;
         target.getState().addUsage(usage);
@@ -151,12 +151,10 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
         const dashboard = (targetTab?.dashboard ?? dashboardStore).getState();
         const messageIndex = target.getState().messages.length - 1;
         toolCalls.forEach((tc, j) => {
-          const plugin = findPlugin(plugins, tc.name);
-          if (!plugin) return;
+          if (!findPlugin(plugins, tc.name)) return;
           dashboard.addPluginCard(dashboard.vizKey(messageIndex, j), {
             tool: tc.name,
             args: tc.arguments,
-            placement: plugin.placement,
           });
         });
         if (opened) {

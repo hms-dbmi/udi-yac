@@ -170,8 +170,6 @@ function validatePlugins(plugins: UDIChatConfig['plugins'], errors: string[]): v
       errors.push(`${where} needs a string \`id\`.`);
     else if (ids.has(plugin.id)) errors.push(`${where}: the id is used twice.`);
     else ids.add(plugin.id);
-    if (plugin?.placement !== 'card' && plugin?.placement !== 'tab')
-      errors.push(`${where}.placement must be "card" or "tab".`);
     if (typeof plugin?.subject !== 'string' || !plugin.subject)
       errors.push(`${where} needs a \`subject\` entity name.`);
     if (typeof plugin?.Component !== 'function' && typeof plugin?.Component !== 'object')

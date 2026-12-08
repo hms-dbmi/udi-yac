@@ -128,8 +128,6 @@ export interface DashboardExportVisualization {
 export interface PluginCard {
   tool: string;
   args: Record<string, unknown>;
-  /** `tab`: full width and tall, at the top of a tab of its own. */
-  placement: 'card' | 'tab';
 }
 
 export interface DashboardExport {
@@ -318,15 +316,13 @@ function newDefaultItem(key: string): LayoutItem {
   };
 }
 
-/** Rows a plugin view gets: a card a little taller than a chart's, a tab most of a screen. */
-const PLUGIN_CARD_H = DEFAULT_CARD_H + 2;
-// ponytail: fixed heights; let a plugin declare its own if one needs it
-const PLUGIN_TAB_H = 14;
+/** Rows a plugin view gets: most of a screen. */
+// ponytail: one fixed height; let a plugin declare its own if one needs it
+const PLUGIN_CARD_H = 14;
 
-function pluginItem(key: string, card: PluginCard, cols: number): LayoutItem {
-  return card.placement === 'tab'
-    ? { ...newDefaultItem(key), w: Math.max(cols, MIN_CARD_W), h: PLUGIN_TAB_H }
-    : { ...newDefaultItem(key), h: PLUGIN_CARD_H };
+/** A plugin view spans the grid: its views need more room than a chart. */
+function pluginItem(key: string, cols: number): LayoutItem {
+  return { ...newDefaultItem(key), w: Math.max(cols, MIN_CARD_W), h: PLUGIN_CARD_H };
 }
 
 function pruneItems(items: Layout, knownKeys: Set<string>): Layout {
@@ -747,22 +743,10 @@ export function createDashboardStore() {
     addPluginCard: (key, card) =>
       set((state) => {
         if (state.pluginCards.has(key)) return state;
-        const pluginCards = new Map(state.pluginCards).set(key, card);
-        if (card.placement === 'tab') {
-          // Full width, first: the view the tab was opened for.
-          const item = pluginItem(key, card, state.gridCols);
-          return {
-            pluginCards,
-            layout: { items: packAllRowMajor([item, ...state.layout.items], state.gridCols) },
-          };
-        }
+        // First, like a new chart, across the full width.
         return {
-          pluginCards,
-          layout: insertItemRowMajor(
-            state.layout,
-            pluginItem(key, card, state.gridCols),
-            state.gridCols,
-          ),
+          pluginCards: new Map(state.pluginCards).set(key, card),
+          layout: insertItemRowMajor(state.layout, pluginItem(key, state.gridCols), state.gridCols),
         };
       }),
 
@@ -1184,8 +1168,7 @@ export function createDashboardStore() {
         const cols = state.gridCols;
         const dp = dataPackageStore?.getState();
         const ordered = state.layout.items.map((it) => {
-          const plugin = state.pluginCards.get(it.i);
-          if (plugin) return pluginItem(it.i, plugin, cols);
+          if (state.pluginCards.has(it.i)) return pluginItem(it.i, cols);
           const viz = state.activeVisualizations.get(it.i);
           const h =
             viz && dp
@@ -1257,7 +1240,7 @@ export function createDashboardStore() {
       const pluginCards = new Map<string, PluginCard>(
         (payload.pluginCards ?? [])
           .filter((c) => !next.has(c.key))
-          .map(({ key, tool, args, placement }) => [key, { tool, args, placement }]),
+          .map(({ key, tool, args }) => [key, { tool, args }]),
       );
       const knownKeys = new Set([...next.keys(), ...pluginCards.keys()]);
       const cols = get().gridCols;
@@ -1267,8 +1250,7 @@ export function createDashboardStore() {
       const orphanItems: LayoutItem[] = [];
       for (const k of knownKeys) {
         if (placedKeys.has(k)) continue;
-        const plugin = pluginCards.get(k);
-        orphanItems.push(plugin ? pluginItem(k, plugin, cols) : newDefaultItem(k));
+        orphanItems.push(pluginCards.has(k) ? pluginItem(k, cols) : newDefaultItem(k));
       }
       // A v1 import (or any single-column export) lands as items all at x=0
       // with w=1 — re-pack against the current viewport so cards spread out

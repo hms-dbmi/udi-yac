@@ -16,7 +16,6 @@ vi.mock('../utils/pluginCohorts', async (importOriginal) => ({
 const plugin = (Component: UDIPlugin['Component']): UDIPlugin => ({
   id: 'chronicle',
   label: 'Patient timelines',
-  placement: 'tab',
   subject: 'Patient',
   tools: [{ name: 'chronicle_timeline', description: 'x', parameters: { type: 'object' } }],
   Component,
@@ -34,7 +33,7 @@ function renderView(p: UDIPlugin | null, args: Record<string, unknown> = {}) {
     <UDIChatProvider>
       <Ready />
       <PluginsProvider plugins={p ? [p] : []}>
-        <PluginView card={{ tool: 'chronicle_timeline', args, placement: 'tab' }} />
+        <PluginView card={{ tool: 'chronicle_timeline', args }} />
       </PluginsProvider>
     </UDIChatProvider>,
   );

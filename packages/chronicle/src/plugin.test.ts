@@ -3,12 +3,8 @@ import { ANCHORS } from './story/multi';
 import { CHRONICLE_TOOL, chroniclePlugin } from './plugin';
 
 describe('chroniclePlugin', () => {
-  it('is a tab-placed view of patients', () => {
-    expect(chroniclePlugin).toMatchObject({
-      id: 'chronicle',
-      placement: 'tab',
-      subject: 'Patient',
-    });
+  it('is a view of patients', () => {
+    expect(chroniclePlugin).toMatchObject({ id: 'chronicle', subject: 'Patient' });
     expect(chroniclePlugin.tools).toEqual([CHRONICLE_TOOL]);
   });
 

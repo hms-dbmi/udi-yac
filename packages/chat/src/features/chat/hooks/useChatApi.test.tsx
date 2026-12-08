@@ -358,7 +358,6 @@ describe('useChatApi and plugin calls', () => {
       {
         id: 'chronicle',
         label: 'Patient timelines',
-        placement: 'card' as const,
         subject: 'Patient',
         tools: [{ name: 'chronicle_timeline', description: 'x', parameters: { type: 'object' } }],
         Component: () => null,
@@ -383,7 +382,8 @@ describe('useChatApi and plugin calls', () => {
     expect(dashboard.pluginCards.get('1-0')).toEqual({
       tool: 'chronicle_timeline',
       args: { view: 'multi' },
-      placement: 'card',
     });
+    // In the tab it was asked from: a plugin call opens no tab of its own.
+    expect(result.current.tabs.getState().tabs).toHaveLength(1);
   });
 });

@@ -283,19 +283,8 @@ export function parseSessionExport(raw: unknown): ParseResult<SessionExport> {
   // Lenient, like closed charts: a malformed plugin card is dropped.
   const pluginCards = Array.isArray(raw.pluginCards)
     ? raw.pluginCards.flatMap((c) =>
-        isObject(c) &&
-        typeof c.key === 'string' &&
-        typeof c.tool === 'string' &&
-        isObject(c.args) &&
-        (c.placement === 'card' || c.placement === 'tab')
-          ? [
-              {
-                key: c.key,
-                tool: c.tool,
-                args: c.args,
-                placement: c.placement as 'card' | 'tab',
-              },
-            ]
+        isObject(c) && typeof c.key === 'string' && typeof c.tool === 'string' && isObject(c.args)
+          ? [{ key: c.key, tool: c.tool, args: c.args }]
           : [],
       )
     : [];
