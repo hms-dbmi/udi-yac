@@ -194,6 +194,7 @@ describe('validateConfig plugins', () => {
     [[plugin(), plugin({ tools: [tool('other_view')] })], 'the id is used twice'],
     [[plugin({ tools: [tool('FilterData')] })], 'built-in tool'],
     [[plugin({ tools: [tool('opentab')] })], 'built-in tool'],
+    [[plugin({ tools: [tool('ResetConversation')] })], 'built-in tool'],
     [[plugin({ tools: [tool('1view')] })], 'must start with a letter'],
     [[plugin({ tools: [tool('v'), tool('V')] })], 'declared twice'],
     [[plugin({ tools: [tool('v', { type: 'string' })] })], 'type "object"'],

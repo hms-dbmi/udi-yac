@@ -148,6 +148,8 @@ const BUILT_IN_TOOLS = [
   'Rebuff',
   'ClarifyVariable',
   'OfferIssueReport',
+  'UpdateDashboard',
+  'ResetConversation',
   'OpenTab',
   'GetVisualizationSpec',
   'ListFieldValues',
