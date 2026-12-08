@@ -5222,6 +5222,331 @@ def generate():
         shape="data_cube",
     )
 
+    # ---------------------------------------------------------------
+    # Appended templates. New templates go at the END: a tool name embeds its
+    # position (vis_065_…), saved sessions record that name as a chart's
+    # provenance, and inserting earlier renames every template after it.
+    # ---------------------------------------------------------------
+
+    # Text match: count the rows whose field contains a piece of text, ignoring
+    # case, against those whose does not. The value is a SUBSTRING, so it is
+    # deliberately compared with `contains`, not `==`: the domain check that
+    # guards `==` values would reject "brain stem" for not being a whole value.
+    _match = "Match"
+    df = add_row(
+        df,
+        query_templates=[
+            "How many <E> have a <F:n> containing <V1>, compared to those that do not?",
+            "Compare the count of <E> whose <F:n> includes vs doesn't include <V1>.",
+        ],
+        spec=(
+            Chart()
+            .source("<E>", "<E.url>")
+            .derive(
+                {
+                    _match: Expr.cond(
+                        Expr.contains(
+                            Expr.lower(Expr.field("<F:n>")), Expr.lower(Expr.lit("<V1>"))
+                        ),
+                        Expr.lit("Contains “<V1>”"),
+                        Expr.lit("Does not contain “<V1>”"),
+                    )
+                }
+            )
+            .groupby(_match)
+            .rollup({"<E> count": Op.count()})
+            .mark("bar")
+            .x(field=_match, type="nominal")
+            .y(field="<E> count", type="quantitative")
+        ),
+        chart_type=ChartType.BARCHART,
+        task_types=[TaskType.COMPUTE_DERIVED_VALUE],
+        description=(
+            "Counts entities whose nominal or text field contains a given piece of text "
+            "(ignoring case) against those whose field does not, as two bars. For a "
+            "partial match inside values, e.g. every location mentioning 'brain stem'; "
+            "for whole values use a filter or a plain count by the field."
+        ),
+        title_template="Number of <E> whose <F> contains “<V1>”",
+        summary_template=(
+            "Displays how many <E> have a <F> containing “<V1>” (ignoring case) and how "
+            "many do not. A missing <F> counts as not containing it."
+        ),
+        design_considerations=(
+            "Both sides are lower-cased, so the match ignores case whatever the reader "
+            "typed. A null field is 'does not contain', on both executors."
+        ),
+        tasks="Compare how many records mention a term against how many do not.",
+        name_hint="count_contains",
+        value_descriptions={
+            "V1": (
+                "The text to look for INSIDE the field's values (a substring, matched "
+                "ignoring case), not necessarily a whole value."
+            )
+        },
+    )
+
+
+    # Multi-value heatmaps. A column whose cells list several values (the
+    # schema marks it `multi_value` from its `udi:separator`) is split into one
+    # row per value BEFORE anything is counted, so its axis shows the handful of
+    # real values rather than every combination: on pcx, 26 tumor locations
+    # instead of 247 location sets, 109 chemotherapy agents instead of 202
+    # regimens. <SEP:…> reads the bound field's own delimiter, `,` for
+    # chemotherapy_agents and `;` for tumor_locations. A row listing three
+    # values counts once in each of their columns, so a row of the heatmap can
+    # sum to more than its records: that is membership, not double counting.
+    _multivalue_note = (
+        "Unnest runs before the count, so each value of the multi-value field is its own "
+        "column and a record listing several values counts once in each. Rect marks with "
+        "quantitative colour show density; black text on a white halo gives exact counts."
+    )
+    df = add_row(
+        df,
+        query_templates=[
+            "Make a heatmap of <E> <F1:n> by individual <F2:n>.",
+            "How many <E> are there for each <F1:n> and each individual value of <F2:n>?",
+        ],
+        spec=(
+            Chart()
+            .source("<E>", "<E.url>")
+            .unnest("<F2:n>", separator="<SEP:F2>")
+            .groupby(["<F2>", "<F1>"])
+            .rollup({"count <E>": Op.count()})
+            .mark("rect")
+            .color(field="count <E>", type="quantitative")
+            .y(field="<F1>", type="nominal")
+            .x(field="<F2>", type="nominal")
+            .mark("text")
+            .text(field="count <E>", type="quantitative")
+            .y(field="<F1>", type="nominal")
+            .x(field="<F2>", type="nominal")
+            .color(value="black")
+            .outline(color="white", width=3, opacity=0.7)
+        ),
+        chart_type=ChartType.HEATMAP,
+        name_hint="count_multivalue",
+        task_types=[TaskType.CLUSTER, TaskType.COMPUTE_DERIVED_VALUE, TaskType.CORRELATE],
+        description=(
+            "Heatmap counting entities for each category of a nominal field (rows) and each "
+            "INDIVIDUAL value of a multi-value field (columns), one table. Use when the columns "
+            "field is marked multi_value in the schema (cells list several values); for "
+            "single-valued fields use the plain count heatmap."
+        ),
+        title_template="Heatmap of the number of <E> by <F1> and individual <F2>",
+        summary_template=(
+            "Splits each <F2> into its individual values and displays the number of <E> for "
+            "each pairing of <F1> and value; a record listing several values counts once "
+            "under each."
+        ),
+        design_considerations=_multivalue_note,
+        tasks="See which individual values co-occur with which categories.",
+    )
+
+    # Across two tables: rows from one table, columns the individual values of a
+    # multi-value field on another, e.g. chemotherapy agents (Medical Therapy) by
+    # diagnosis (Event). The two are usually siblings under a subject table with
+    # no relationship between them, so they join on a subject id taken from each
+    # side. Each side is reduced to one row per (subject, value) first, which
+    # makes a cell the number of DISTINCT subjects: a patient given vincristine
+    # in four regimens, with three events carrying one diagnosis, is one.
+    df = add_row(
+        df,
+        query_templates=[
+            "Make a heatmap of individual <E1.F2:n> across <E2.F2:n>.",
+            "How many subjects received each individual <E1.F2:n>, for each <E2.F2:n>?",
+        ],
+        spec=(
+            Chart()
+            .source("<E1>", "<E1.url>")
+            .source("<E2>", "<E2.url>")
+            .unnest("<E1.F2:n>", separator="<SEP:E1.F2>", in_name="<E1>")
+            .groupby(["<E1.F1>", "<E1.F2>"])
+            .rollup({"<E1> rows": Op.count()}, out_name="<E1>__values")
+            .groupby(["<E2.F1>", "<E2.F2:n>"], in_name="<E2>")
+            .rollup({"<E2> rows": Op.count()}, in_name="<E2>", out_name="<E2>__by_subject")
+            .join(
+                in_name=["<E1>__values", "<E2>__by_subject"],
+                on=["<E1.F1>", "<E2.F1>"],
+                out_name="<E1>__<E2>",
+            )
+            .groupby(["<E1.F2>", "<E2.F2>"])
+            .rollup({"subjects": Op.count()})
+            .mark("rect")
+            .color(field="subjects", type="quantitative", title="Subjects")
+            .y(field="<E2.F2>", type="nominal")
+            .x(field="<E1.F2>", type="nominal")
+            .mark("text")
+            .text(field="subjects", type="quantitative", title="Subjects")
+            .y(field="<E2.F2>", type="nominal")
+            .x(field="<E1.F2>", type="nominal")
+            .color(value="black")
+            .outline(color="white", width=3, opacity=0.7)
+        ),
+        chart_type=ChartType.HEATMAP,
+        name_hint="subjects_multivalue_join",
+        task_types=[TaskType.CLUSTER, TaskType.COMPUTE_DERIVED_VALUE, TaskType.CORRELATE],
+        description=(
+            "Heatmap of distinct subjects for each category of a nominal field on entity2 "
+            "(rows) and each INDIVIDUAL value of a multi-value field on entity1 (columns), "
+            "e.g. chemotherapy agents by diagnosis. Entity1 holds the multi-value field (marked "
+            "multi_value in the schema); entity2 holds the row field; field1 on each is the "
+            "subject id both tables share. Works for sibling tables with no direct "
+            "relationship."
+        ),
+        title_template="Heatmap of subjects by <E2.F2> and individual <E1.F2>",
+        summary_template=(
+            "Splits each <E1.F2> into its individual values, joins <E1> to <E2> on the subject "
+            "id, and displays the number of distinct subjects for each pairing of <E2.F2> and "
+            "value."
+        ),
+        design_considerations=(
+            "Both sides are reduced to one row per (subject, value) before the join, so a cell "
+            "counts distinct subjects, never joined rows. " + _multivalue_note
+        ),
+        tasks="Compare which individual values are used across the categories of another table.",
+        review_hint=(
+            "On pcx, chemotherapy_agents (Medical Therapy) by cns_integrated_diagnosis (Event): "
+            "columns should be single agents (vincristine, cisplatin, …), never comma lists."
+        ),
+    )
+
+
+    # Row-percentage heatmap of distinct subjects (#81). The row total is its
+    # own reduction joined back on the row field: a sum over the cells would
+    # count a subject with two column values twice. The label rounds with
+    # floor(x + 0.5) via `%`; the grammar has no round().
+    _cell_subjects = "subjects"
+    _row_subjects = "<F1> subjects"
+    _row_share = Expr.binop(
+        "/",
+        Expr.binop("*", Expr.field(_cell_subjects), Expr.lit(100)),
+        Expr.field(_row_subjects),
+    )
+    _half_up = Expr.binop("+", Expr.field("% of row"), Expr.lit(0.5))
+    df = add_row(
+        df,
+        query_templates=[
+            "Make a heatmap of <E> <F1:n> by <F2:n> as row percentages of unique <F3>.",
+            "What share of each <F1:n>'s subjects falls into each <F2:n>?",
+            "Convert each row of the <F1:n> by <F2:n> heatmap to percentages.",
+        ],
+        spec=(
+            Chart()
+            .source("<E>", "<E.url>")
+            .groupby(["<F1>", "<F2>", "<F3>"], in_name="<E>")
+            .rollup({"<E> rows": Op.count()}, in_name="<E>", out_name="<E>__cell_subjects")
+            .groupby(["<F1>", "<F2>"])
+            .rollup({_cell_subjects: Op.count()}, out_name="<E>__cells")
+            .groupby(["<F1>", "<F3>"], in_name="<E>")
+            .rollup({"<E> rows": Op.count()}, in_name="<E>", out_name="<E>__row_subject")
+            .groupby("<F1>")
+            .rollup({_row_subjects: Op.count()}, out_name="<E>__rows")
+            .join(in_name=["<E>__cells", "<E>__rows"], on=["<F1>", "<F1>"], out_name="<E>__shares")
+            .derive({"% of row": _row_share})
+            .derive(
+                {
+                    "row label": Expr.concat(
+                        [
+                            Expr.binop("-", _half_up, Expr.binop("%", _half_up, Expr.lit(1))),
+                            Expr.lit("%"),
+                        ]
+                    )
+                }
+            )
+            .mark("rect")
+            .color(field="% of row", type="quantitative", title="% of row")
+            .y(field="<F1>", type="nominal")
+            .x(field="<F2>", type="nominal")
+            .mark("text")
+            .text(field="row label", type="nominal")
+            .y(field="<F1>", type="nominal")
+            .x(field="<F2>", type="nominal")
+            .color(value="black")
+            .outline(color="white", width=3, opacity=0.7)
+        ),
+        chart_type=ChartType.HEATMAP,
+        name_hint="row_percentage",
+        task_types=[TaskType.CLUSTER, TaskType.COMPUTE_DERIVED_VALUE, TaskType.CORRELATE],
+        description=(
+            "Heatmap of two nominal fields where each cell is the percentage of the ROW's "
+            "distinct subjects (field1 category, y-axis) having that field2 value. field3 is "
+            "the subject id, e.g. a patient id; on a table with one row per subject, bind its "
+            "row id, and with no id column at all do not use this template. Use ONLY when "
+            "the request asks for percentages, shares or composition within each category, "
+            "e.g. converting a heatmap's rows to percentages; for unique counts use the "
+            "distinct-subject count heatmap."
+        ),
+        title_template="Heatmap of <F2> as a percentage of unique subjects per <F1>",
+        summary_template=(
+            "Displays, for each <F1>, what percentage of its unique subjects (by <F3>) have "
+            "each <F2>. A subject with several <F2> values counts under each, so a row can "
+            "exceed 100%."
+        ),
+        design_considerations=(
+            "Cells and row totals both count distinct subjects, each reduced on its own and "
+            "joined on the row field; summing the cells instead would count a subject with "
+            "two column values twice. Colour shows the exact share; the label rounds it to a "
+            "whole percent."
+        ),
+        tasks="Compare the composition of each category's subjects regardless of its size.",
+        review_hint=(
+            "On pcx, organization_name by metastasis with research_id: a row sums to over "
+            "100% only where a patient has both values."
+        ),
+    )
+
+    # Unique-subject count heatmap, the count the one above divides. Without
+    # it, "unique patient counts" got the row-percentage heatmap.
+    df = add_row(
+        df,
+        query_templates=[
+            "Make a heatmap of unique <F3> counts by <F1:n> and <F2:n>.",
+            "How many distinct subjects are there for each <F1:n> and <F2:n>?",
+        ],
+        spec=(
+            Chart()
+            .source("<E>", "<E.url>")
+            .groupby(["<F1>", "<F2>", "<F3>"])
+            .rollup({"<E> rows": Op.count()})
+            .groupby(["<F1>", "<F2>"])
+            .rollup({_cell_subjects: Op.count()})
+            .mark("rect")
+            .color(field=_cell_subjects, type="quantitative", title="Subjects")
+            .y(field="<F1>", type="nominal")
+            .x(field="<F2>", type="nominal")
+            .mark("text")
+            .text(field=_cell_subjects, type="quantitative", title="Subjects")
+            .y(field="<F1>", type="nominal")
+            .x(field="<F2>", type="nominal")
+            .color(value="black")
+            .outline(color="white", width=3, opacity=0.7)
+        ),
+        chart_type=ChartType.HEATMAP,
+        name_hint="count_subjects",
+        task_types=[TaskType.CLUSTER, TaskType.COMPUTE_DERIVED_VALUE, TaskType.CORRELATE],
+        description=(
+            "Heatmap of the number of DISTINCT subjects for each combination of two nominal "
+            "fields on one table. field3 is the subject id, e.g. a patient id. Use for unique "
+            "patient or subject counts on a table with several rows per subject (an event "
+            "log); a plain count heatmap counts rows instead."
+        ),
+        title_template="Heatmap of unique subjects by <F1> and <F2>",
+        summary_template=(
+            "Displays the number of unique subjects (by <F3>) for each pairing of <F1> and "
+            "<F2>. A subject with several <F2> values counts once under each."
+        ),
+        design_considerations=(
+            "Reduced to one row per (row, column, subject) before counting, so repeated rows "
+            "of one subject count once per cell."
+        ),
+        tasks="Compare how many subjects fall into each pairing of two categories.",
+        review_hint=(
+            "On pcx, organization_name by metastasis with research_id: Seattle's 'Yes' cell "
+            "is 57 patients (112 events)."
+        ),
+    )
+
     return df
 
 
