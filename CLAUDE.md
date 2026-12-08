@@ -62,6 +62,7 @@ Path-filtered per package: `ci-chat.yml`, `ci-toolkit.yml` (also builds Storyboo
 | ---------------- | --------------------------------------------------------------------------------------- |
 | `udi-toolkit`    | push tag `udi-toolkit-vX.Y.Z` on `origin/main`                                          |
 | `udi-yac`        | push tag `udi-yac-vX.Y.Z` on `origin/main`                                              |
+| `udi-chronicle`  | push tag `udi-chronicle-vX.Y.Z` on `origin/main`                                        |
 | `udiagent`       | publish a GitHub Release tagged `udiagent-vX.Y.Z` (`gh release create … --target main`) |
 | `udi-grammar-py` | `workflow_dispatch` with ref `main` (publishes whatever version `pyproject.toml` says)  |
 
@@ -83,6 +84,12 @@ A rendered chart carries its provenance: `meta.tool_used` + `meta.tool_args` on 
 
 `apps/template-studio` (dev-only, `pnpm dev:template-studio`, port 5175) renders every template live against sample data for human review. It does **not** reimplement placeholder resolution: `packages/agent/scripts/export_template_previews.py` resolves templates with the production `validate_bindings`/`instantiate_template` and writes `public/template_previews.json` (gitignored, regenerated on dev/build; needs `uv`). Review decisions persist to the sidecar `packages/agent/src/udiagent/data/skills/template_reviews.json` via a Vite dev-server API (`vite-plugin-review-store.ts`, `apply: 'serve'` — a built copy is read-only). Reviews are keyed by `sha256(spec_template)[:12]`, not the generated tool name, which embeds a positional index and renames on insert/reorder. Full guide: `.claude/skills/vis-template-authoring/SKILL.md`.
 
+### Tabs, scopes and plugins
+
+**Tabs.** The dashboard has tabs, each a whole session: `tabsStore` (`features/dashboard/stores`) holds per tab a conversation, dashboard, filter store and memory bank; outside a tab's own `TabStoresProvider`, the context's stores are the active tab's, so existing hooks are unchanged. The active tab plus the two most recently used stay mounted (`MOUNTED_TABS`), hidden with `visibility` so grids and charts keep their size. Each tab's charts and queries use their own **toolkit selection scope** (`tabScope(id)`; the main tab keeps the default `''`) — udi-toolkit keeps selections per scope (`SelectionStore.ts`) over tables every scope shares, so a brush in one tab recomputes nothing in another. Each tab's stores provider also wraps it in udi-toolkit's `UDISelectionScope`, the scope `UDIVis` and the toolkit hooks fall back to; **imperative toolkit calls (`queryData`, `clearAllSelections`) can't read context and must pass `useTabScope()`**, or they filter against the main tab without any error. Host filters apply to every tab; `onFiltersChange`/`onCohortChange` report the active one. A reply lands in the tab it was asked from; one with `OpenTab` (agent tool, offered on `tabs: true`) or a tab-placed plugin call forks that tab (`replyTabs.ts`).
+
+**Plugins** (`types/plugins.ts`, `plugins` prop) are separate packages (first: `packages/chronicle`) whose client-declared tools go to the agent as `pluginTools`; the agent validates them at the request boundary (`udiagent.plugins`: no remote `$ref`, `$id`, `pattern`, deep nesting — jsonschema would otherwise fetch URLs) and returns their calls unexecuted with `meta.plugin`. The chat renders them as plugin cards (`dashboardStore.pluginCards`, `PluginView`), resolving the host-standard `split_by` into cohorts (`pluginCohorts.ts`, `stratify` rules). Plugins get data only through the unfiltered `query` prop: udi-toolkit is bundled into udi-yac.
+
 ### Filters
 
 **One filter per column.** Chat and charts share one filter per `(entity, field)`: `col:{entity}.{field}` in `dataFiltersStore.dataSelections`, with `filterOrigins` recording who set it last (`chat` | `chart`) and the last edit replacing it. Host filters (`host-filter-{id}`) stay separate — the embedding page owns them — and read-only to the agent. A chart keeps its own per-uuid selection in the toolkit (shared selection names break the toolkit's brushes), but `DashboardCard` writes its click or brush into the column filters on its fields (`applyChartSelection`, reading only its own selection and only when it changed) and passes back a selection composed from them (`composeChartSelection`), so a filter set anywhere is drawn on every chart that selects on that column. Viz uuids are not named filters; every chart, the source included, is filtered by the column filters. A chart-made filter outlives its chart; its chat widget sits at `brushAnchors`.
@@ -103,7 +110,7 @@ Data package load (once per session):
     → udi-toolkit loadDataPackage(sources, { onEntityDomains, ... })
       → fetches/parses each CSV once (Arquero), seeds shared Pinia DataSourcesStore
       → Web Worker streams per-field domains back
-User query → chat ChatPanel → POST /v1/yac/completions (udiagent.server)
+User query → chat ChatPanel → POST /v1/yac/completions (udiagent.server; + pluginTools, tabs)
   → Orchestrator.run(messages, data_schema, data_domains)
     → GPT tool-calling (CreateVisualization, FilterData, FreeTextExplain, ClarifyVariable, Rebuff)
     → skills-based UDI grammar spec generation + schema validation w/ bounded retry

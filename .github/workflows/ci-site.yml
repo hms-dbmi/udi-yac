@@ -11,6 +11,7 @@ on:
       - "apps/site/**"
       - "packages/chat/**"
       - "packages/grammar/**"
+      - "packages/chronicle/**"
       - "sample-data/**"
       - "packages/agent/README.md"
       - "packages/agent/docs/**"
@@ -52,6 +53,12 @@ jobs:
 
       - name: Build udi-toolkit, the udi-yac library, then the site
         run: pnpm build:site
+
+      # udi-chronicle types its plugin structurally, so this is where it is
+      # held to udi-yac's UDIPlugin. Only AppShell and its imports: a whole-site
+      # tsc trips on dependencies that ship .ts sources.
+      - name: Typecheck the plugins the site passes to udi-yac
+        run: pnpm --filter udi-yac-site exec tsc -p tsconfig.plugins.json --noEmit
 
       - name: Test the site's catalog logic
         run: pnpm --filter udi-yac-site test
