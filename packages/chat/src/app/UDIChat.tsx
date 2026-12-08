@@ -14,6 +14,8 @@ import { useThemePalette } from './useThemePalette';
 import {
   UDIChatProvider,
   DownloadActionsProvider,
+  PluginsProvider,
+  usePlugins,
   DownloadButtonLabelProvider,
   SavedSessionsKeyProvider,
   EntityIconsProvider,
@@ -437,12 +439,15 @@ function UDIChatInner({
     else globalStore.getState().setReadOnly(false);
   };
 
+  const plugins = usePlugins();
+  const pluginTools = useMemo(() => plugins.flatMap((p) => p.tools), [plugins]);
   const queryConfig: QueryConfig = {
     apiBaseUrl,
     authToken,
     model,
     openAiKey: apiKey.openAiKey ?? undefined,
     issueReporting: issueReporting === true,
+    pluginTools,
   };
 
   return (
@@ -697,24 +702,26 @@ function UDIChatValidated(props: UDIChatConfig) {
           <ApiConfigProvider apiBaseUrl={props.apiBaseUrl} authToken={props.authToken}>
             <IssueReportingProvider value={props.issueReporting === true}>
               <TrackerProvider onEvent={props.onEvent}>
-                <DownloadActionsProvider actions={props.downloadActions}>
-                  <DownloadButtonLabelProvider label={props.downloadButtonLabel}>
-                    <SavedSessionsKeyProvider storageKey={props.savedSessionsKey}>
-                      <EntityIconsProvider icons={props.entityIcons}>
-                        {/*
-                         * UDIToolkitProvider supersedes the previous local PaletteProvider:
-                         * it ships in udi-toolkit/react, sets palette on the React
-                         * Context that <UDIVis> already reads, and (optionally) auto-
-                         * loads a data package. We only use the palette half here —
-                         * the data package is still owned by dataPackageStore so the
-                         * existing rich state (loadingPhase, sourceFields, etc.) keeps
-                         * working unchanged.
-                         */}
-                        <ScaledRoot props={props} rootRef={rootRef} palette={themePalette} />
-                      </EntityIconsProvider>
-                    </SavedSessionsKeyProvider>
-                  </DownloadButtonLabelProvider>
-                </DownloadActionsProvider>
+                <PluginsProvider plugins={props.plugins}>
+                  <DownloadActionsProvider actions={props.downloadActions}>
+                    <DownloadButtonLabelProvider label={props.downloadButtonLabel}>
+                      <SavedSessionsKeyProvider storageKey={props.savedSessionsKey}>
+                        <EntityIconsProvider icons={props.entityIcons}>
+                          {/*
+                           * UDIToolkitProvider supersedes the previous local PaletteProvider:
+                           * it ships in udi-toolkit/react, sets palette on the React
+                           * Context that <UDIVis> already reads, and (optionally) auto-
+                           * loads a data package. We only use the palette half here —
+                           * the data package is still owned by dataPackageStore so the
+                           * existing rich state (loadingPhase, sourceFields, etc.) keeps
+                           * working unchanged.
+                           */}
+                          <ScaledRoot props={props} rootRef={rootRef} palette={themePalette} />
+                        </EntityIconsProvider>
+                      </SavedSessionsKeyProvider>
+                    </DownloadButtonLabelProvider>
+                  </DownloadActionsProvider>
+                </PluginsProvider>
               </TrackerProvider>
             </IssueReportingProvider>
           </ApiConfigProvider>

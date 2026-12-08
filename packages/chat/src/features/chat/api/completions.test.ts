@@ -115,3 +115,30 @@ describe('queryLLM issue reporting flag', () => {
     expect(body(fetchMock)).not.toHaveProperty('issueReporting');
   });
 });
+
+/** Plugin tools reach the agent with only the fields it reads. */
+describe('queryLLM plugin tools', () => {
+  it('sends the tools when the host has plugins, and nothing otherwise', async () => {
+    const tool = {
+      name: 'chronicle_timeline',
+      description: 'Patient timelines.',
+      parameters: { type: 'object', properties: {} },
+      split: true,
+      extra: 'not for the agent',
+    };
+    const fetchMock = mockFetch();
+    await queryLLM({ apiBaseUrl: '/api/yac', pluginTools: [tool] }, [], '{}', '[]');
+    expect(body(fetchMock).pluginTools).toEqual([
+      {
+        name: 'chronicle_timeline',
+        description: 'Patient timelines.',
+        parameters: { type: 'object', properties: {} },
+        split: true,
+      },
+    ]);
+
+    const bare = mockFetch();
+    await queryLLM({ apiBaseUrl: '/api/yac', pluginTools: [] }, [], '{}', '[]');
+    expect(body(bare)).not.toHaveProperty('pluginTools');
+  });
+});

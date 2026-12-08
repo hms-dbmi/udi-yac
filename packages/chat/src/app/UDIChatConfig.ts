@@ -1,3 +1,4 @@
+import type { UDIPlugin } from '@/types/plugins';
 import type { ReactNode } from 'react';
 import type { RecordUrlFn, UDIPalette } from 'udi-toolkit/react';
 import type { DataPackage, DataFieldDomain } from '@/types/dataPackage';
@@ -266,6 +267,13 @@ export interface UDIChatConfig {
    * configured (without it the agent refuses reports, and never offers one).
    */
   issueReporting?: boolean;
+  /**
+   * Views the agent may open, from separate plugin packages (e.g.
+   * `udi-chronicle`). Each declares the tools the agent calls; the chat sends
+   * them with every request and renders the plugin when the agent calls one.
+   * Pass a stable array (a module-level constant), not an inline literal.
+   */
+  plugins?: readonly UDIPlugin[];
   className?: string;
   style?: React.CSSProperties;
 }
