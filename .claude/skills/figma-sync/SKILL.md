@@ -1,0 +1,53 @@
+---
+name: figma-sync
+description: Refresh the chat's design tokens from the YAC v2 Figma file, and find the code for a Figma component. Use when the design system changed in Figma, when asked to sync or check tokens against Figma, or when restyling a chat component to match the Figma design.
+---
+
+# Syncing udi-yac with the YAC v2 design system
+
+The design system lives in the Figma file **YAC-v2** (file key `fFYiHYzEOA4jVdQTGLMbAQ`), on the page `->DS v2` (node `571:29789`). The chat follows it in two places:
+
+- **Tokens.** `packages/chat/src/styles/figma-variables.json` holds the Figma variables exactly as the Figma MCP's `get_variable_defs` returns them. `packages/chat/scripts/figma-tokens.mjs` turns them into `src/styles/figma-tokens.css`, one `--ds-*` property per color, dimension and shadow, scoped to `.udi-yac`. `src/index.css` maps the shadcn tokens (`--primary`, `--border`, …) and a few `--color-udi-*` utilities onto those properties. Components use the shadcn tokens wherever the design has an equivalent, because hosts such as radiant-portal theme the chat through those names.
+- **Components.** The table below maps each Figma component to its code.
+
+Code Connect, which would show these mappings in Figma's Dev Mode, needs a Dev or Full seat on an Organization or Enterprise plan. The Figma MCP refuses it on the team's current plans, so the mapping lives here instead.
+
+## Refresh the tokens
+
+1. Open a Figma MCP session on the file (`create_session`), then call `get_variable_defs` on each node below. It only returns the variables a node uses, so read all of them, plus any section added to the page since:
+
+   | Node        | What                         |
+   | ----------- | ---------------------------- |
+   | `708:12253` | Full layout, chat open       |
+   | `808:4010`  | 01 · Buttons & controls      |
+   | `808:4011`  | 02 · Inputs & dropdowns      |
+   | `808:4012`  | 03 · Filters & ranges        |
+   | `808:4013`  | 04 · Conversation & feedback |
+   | `808:4014`  | 05 · Charts & dashboards     |
+
+   Pass a frame or section, not the page: on the page node the tool errors with "You currently have nothing selected".
+
+2. Save each response as JSON, merge them, and sort the keys so the diff only shows real changes:
+
+   ```bash
+   jq -S -s add frame-*.json > packages/chat/src/styles/figma-variables.json
+   pnpm --filter udi-yac figma-tokens
+   ```
+
+   The script fails if a `--ds-*` property that the code uses is no longer among the variables (a variable renamed or deleted in Figma), and names the file that uses it.
+
+3. Read the diff of `figma-tokens.css`. Every changed `--ds-*` line is a changed token; `src/index.css` shows which shadcn token each one feeds. List those in the pull request: radiant-portal overrides the shadcn names (`patient-exploration-chat.tsx`, `THEME_TOKENS`) and has to be checked against them.
+
+`pnpm --filter udi-yac test` runs `figma-tokens.mjs --check` first, so a hand edit to the CSS, or a JSON change without the regenerated CSS, fails CI.
+
+## Figma components and their code
+
+| Figma component (node)                                  | Code                                                              | Notes                                                                                                                                              |
+| ------------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Buttons (`669:7465`)                                    | `packages/chat/src/components/ui/button.tsx`                      | text → `ghost`, outline → `outline`, emphasis → `default`; icon / icon active → `ghost` / `outline` at `size="icon"` (36px) or `"icon-sm"` (32px). |
+| icon toggle (`669:7813`)                                | `components/ui/tabs.tsx` (`TabsList` default variant)             | Grey track, the active option white with an outline.                                                                                               |
+| Input (`674:8858`)                                      | `components/ui/input.tsx`, `textarea.tsx`, `select.tsx` (trigger) | 32px; hover is a highlight border, focus adds the Pressed Primary glow (`shadow-udi-focus`).                                                       |
+| Dropdown Menu (`698:10127`), Dropdown Row (`698:10092`) | `components/ui/dropdown-menu.tsx`, `select.tsx` (popup)           | Rows 32px, 2px radius; a selected or checked row is Highlight Pale.                                                                                |
+| checks (inside Dropdown Row)                            | `components/ui/checkbox.tsx`                                      | 14px, filled with Text/Primary when checked.                                                                                                       |
+
+Get a component's exact spec with `get_design_context` on its node (load the `figma:figma-design-to-code` skill first), or on one variant's node to keep the response small: `get_metadata` on the component set lists them.

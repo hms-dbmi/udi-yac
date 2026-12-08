@@ -596,6 +596,10 @@ Supply any of these to take over a channel; each one you set wins, and the rest 
 | `text`       | Tick labels, axis and legend titles, table text.              |
 | `mutedText`  | Empty cells and truncation notices.                           |
 
+### Theme tokens
+
+The chat's look comes from the YAC v2 design system, which it sets on its root element as the shadcn token names: `--background`, `--foreground`, `--card`, `--popover`, `--primary`, `--secondary`, `--muted`, `--accent` (each with its `-foreground`), `--destructive`, `--border` (surfaces), `--input` (control outlines), `--ring` and `--radius`. Every corner radius derives from `--radius` (controls use it as is, menu rows half, cards twice, panels three times). Override any of them on the root, inline or with `inherit` from an ancestor, to theme the chat; set `font-family` on the root to replace its typeface (Inter).
+
 ### Record links
 
 Pass `recordUrl` to link individual records out to their own pages: a dataset, a donor, a patient. It is called with a row and its entity (the spec's first source) and returns that record's URL, or nothing for a row with no page.

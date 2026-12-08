@@ -54,7 +54,7 @@ function DropdownMenuContent({
             // `overflow-x-hidden` clipped any item label wider than the
             // trigger — visible on the "Download Data" menu where
             // "Download Raw Data" exceeded the button's width.
-            'udi:z-1500 udi:max-h-(--available-height) udi:min-w-[max(8rem,var(--anchor-width))] udi:max-w-[min(400px,100vw)] udi:origin-(--transform-origin) udi:overflow-x-hidden udi:overflow-y-auto udi:rounded-lg udi:bg-popover udi:p-1 udi:text-popover-foreground udi:shadow-md udi:ring-1 udi:ring-foreground/10 udi:duration-100 udi:outline-none udi:data-[side=bottom]:slide-in-from-top-2 udi:data-[side=inline-end]:slide-in-from-left-2 udi:data-[side=inline-start]:slide-in-from-right-2 udi:data-[side=left]:slide-in-from-right-2 udi:data-[side=right]:slide-in-from-left-2 udi:data-[side=top]:slide-in-from-bottom-2 udi:data-open:animate-in udi:data-open:fade-in-0 udi:data-open:zoom-in-95 udi:data-closed:animate-out udi:data-closed:overflow-hidden udi:data-closed:fade-out-0 udi:data-closed:zoom-out-95',
+            'udi:z-1500 udi:max-h-(--available-height) udi:min-w-[max(8rem,var(--anchor-width))] udi:max-w-[min(400px,100vw)] udi:origin-(--transform-origin) udi:overflow-x-hidden udi:overflow-y-auto udi:rounded-lg udi:bg-popover udi:p-1 udi:text-popover-foreground udi:ring-1 udi:ring-input udi:duration-100 udi:outline-none udi:data-[side=bottom]:slide-in-from-top-2 udi:data-[side=inline-end]:slide-in-from-left-2 udi:data-[side=inline-start]:slide-in-from-right-2 udi:data-[side=left]:slide-in-from-right-2 udi:data-[side=right]:slide-in-from-left-2 udi:data-[side=top]:slide-in-from-bottom-2 udi:data-open:animate-in udi:data-open:fade-in-0 udi:data-open:zoom-in-95 udi:data-closed:animate-out udi:data-closed:overflow-hidden udi:data-closed:fade-out-0 udi:data-closed:zoom-out-95',
             className,
           )}
           {...props}
@@ -80,7 +80,7 @@ function DropdownMenuLabel({
       data-slot="dropdown-menu-label"
       data-inset={inset}
       className={cn(
-        'udi:px-1.5 udi:py-1 udi:text-xs udi:font-medium udi:text-muted-foreground udi:data-inset:pl-7',
+        'udi:px-2 udi:py-1 udi:text-xs udi:font-semibold udi:text-muted-foreground udi:data-inset:pl-7',
         className,
       )}
       {...props}
@@ -106,7 +106,7 @@ function DropdownMenuItem({
         // `whitespace-nowrap` keeps each item on a single line so the popup's
         // `max-w-[min(400px,100vw)]` clip is the only horizontal constraint —
         // labels won't wrap into a stacked two-line item.
-        "udi:group/dropdown-menu-item udi:relative udi:flex udi:cursor-default udi:items-center udi:gap-1.5 udi:rounded-md udi:px-1.5 udi:py-1 udi:text-sm udi:whitespace-nowrap udi:outline-hidden udi:select-none udi:focus:bg-accent udi:focus:text-accent-foreground udi:not-data-[variant=destructive]:focus:**:text-accent-foreground udi:data-inset:pl-7 udi:data-[variant=destructive]:text-destructive udi:data-[variant=destructive]:focus:bg-destructive/10 udi:data-[variant=destructive]:focus:text-destructive udi:dark:data-[variant=destructive]:focus:bg-destructive/20 udi:data-disabled:pointer-events-none udi:data-disabled:opacity-50 udi:[&_svg]:pointer-events-none udi:[&_svg]:shrink-0 udi:[&_svg:not([class*='size-'])]:size-4 udi:data-[variant=destructive]:*:[svg]:text-destructive",
+        "udi:group/dropdown-menu-item udi:relative udi:flex udi:cursor-default udi:items-center udi:gap-1.5 udi:rounded-md udi:p-2 udi:text-sm udi:leading-4 udi:whitespace-nowrap udi:outline-hidden udi:select-none udi:focus:bg-accent udi:focus:text-accent-foreground udi:not-data-[variant=destructive]:focus:**:text-accent-foreground udi:data-inset:pl-7 udi:data-[variant=destructive]:text-destructive udi:data-[variant=destructive]:focus:bg-destructive/10 udi:data-[variant=destructive]:focus:text-destructive udi:dark:data-[variant=destructive]:focus:bg-destructive/20 udi:data-disabled:pointer-events-none udi:data-disabled:opacity-50 udi:[&_svg]:pointer-events-none udi:[&_svg]:shrink-0 udi:[&_svg:not([class*='size-'])]:size-4 udi:data-[variant=destructive]:*:[svg]:text-destructive",
         className,
       )}
       {...props}
@@ -132,7 +132,7 @@ const DropdownMenuSubTrigger = React.forwardRef<
       data-slot="dropdown-menu-sub-trigger"
       data-inset={inset}
       className={cn(
-        "udi:flex udi:cursor-default udi:items-center udi:gap-1.5 udi:rounded-md udi:px-1.5 udi:py-1 udi:text-sm udi:outline-hidden udi:select-none udi:focus:bg-accent udi:focus:text-accent-foreground udi:not-data-[variant=destructive]:focus:**:text-accent-foreground udi:data-inset:pl-7 udi:data-popup-open:bg-accent udi:data-popup-open:text-accent-foreground udi:data-open:bg-accent udi:data-open:text-accent-foreground udi:[&_svg]:pointer-events-none udi:[&_svg]:shrink-0 udi:[&_svg:not([class*='size-'])]:size-4",
+        "udi:flex udi:cursor-default udi:items-center udi:gap-1.5 udi:rounded-md udi:p-2 udi:text-sm udi:leading-4 udi:outline-hidden udi:select-none udi:focus:bg-accent udi:focus:text-accent-foreground udi:not-data-[variant=destructive]:focus:**:text-accent-foreground udi:data-inset:pl-7 udi:data-popup-open:bg-accent udi:data-popup-open:text-accent-foreground udi:data-open:bg-accent udi:data-open:text-accent-foreground udi:[&_svg]:pointer-events-none udi:[&_svg]:shrink-0 udi:[&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}
@@ -155,7 +155,7 @@ function DropdownMenuSubContent({
     <DropdownMenuContent
       data-slot="dropdown-menu-sub-content"
       className={cn(
-        'udi:w-auto udi:min-w-24 udi:rounded-lg udi:bg-popover udi:p-1 udi:text-popover-foreground udi:shadow-lg udi:ring-1 udi:ring-foreground/10 udi:duration-100 udi:data-[side=bottom]:slide-in-from-top-2 udi:data-[side=left]:slide-in-from-right-2 udi:data-[side=right]:slide-in-from-left-2 udi:data-[side=top]:slide-in-from-bottom-2 udi:data-open:animate-in udi:data-open:fade-in-0 udi:data-open:zoom-in-95 udi:data-closed:animate-out udi:data-closed:fade-out-0 udi:data-closed:zoom-out-95',
+        'udi:w-auto udi:min-w-24 udi:rounded-lg udi:bg-popover udi:p-1 udi:text-popover-foreground udi:ring-1 udi:ring-input udi:duration-100 udi:data-[side=bottom]:slide-in-from-top-2 udi:data-[side=left]:slide-in-from-right-2 udi:data-[side=right]:slide-in-from-left-2 udi:data-[side=top]:slide-in-from-bottom-2 udi:data-open:animate-in udi:data-open:fade-in-0 udi:data-open:zoom-in-95 udi:data-closed:animate-out udi:data-closed:fade-out-0 udi:data-closed:zoom-out-95',
         className,
       )}
       align={align}
@@ -181,7 +181,7 @@ function DropdownMenuCheckboxItem({
       data-slot="dropdown-menu-checkbox-item"
       data-inset={inset}
       className={cn(
-        "udi:relative udi:flex udi:cursor-default udi:items-center udi:gap-1.5 udi:rounded-md udi:py-1 udi:pr-8 udi:pl-1.5 udi:text-sm udi:outline-hidden udi:select-none udi:focus:bg-accent udi:focus:text-accent-foreground udi:focus:**:text-accent-foreground udi:data-inset:pl-7 udi:data-disabled:pointer-events-none udi:data-disabled:opacity-50 udi:[&_svg]:pointer-events-none udi:[&_svg]:shrink-0 udi:[&_svg:not([class*='size-'])]:size-4",
+        "udi:relative udi:flex udi:cursor-default udi:items-center udi:gap-1.5 udi:rounded-md udi:py-2 udi:pr-8 udi:pl-2 udi:text-sm udi:leading-4 udi:data-checked:bg-udi-highlight-pale udi:outline-hidden udi:select-none udi:focus:bg-accent udi:focus:text-accent-foreground udi:focus:**:text-accent-foreground udi:data-inset:pl-7 udi:data-disabled:pointer-events-none udi:data-disabled:opacity-50 udi:[&_svg]:pointer-events-none udi:[&_svg]:shrink-0 udi:[&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       checked={checked}
@@ -217,7 +217,7 @@ function DropdownMenuRadioItem({
       data-slot="dropdown-menu-radio-item"
       data-inset={inset}
       className={cn(
-        "udi:relative udi:flex udi:cursor-default udi:items-center udi:gap-1.5 udi:rounded-md udi:py-1 udi:pr-8 udi:pl-1.5 udi:text-sm udi:outline-hidden udi:select-none udi:focus:bg-accent udi:focus:text-accent-foreground udi:focus:**:text-accent-foreground udi:data-inset:pl-7 udi:data-disabled:pointer-events-none udi:data-disabled:opacity-50 udi:[&_svg]:pointer-events-none udi:[&_svg]:shrink-0 udi:[&_svg:not([class*='size-'])]:size-4",
+        "udi:relative udi:flex udi:cursor-default udi:items-center udi:gap-1.5 udi:rounded-md udi:py-2 udi:pr-8 udi:pl-2 udi:text-sm udi:leading-4 udi:data-checked:bg-udi-highlight-pale udi:outline-hidden udi:select-none udi:focus:bg-accent udi:focus:text-accent-foreground udi:focus:**:text-accent-foreground udi:data-inset:pl-7 udi:data-disabled:pointer-events-none udi:data-disabled:opacity-50 udi:[&_svg]:pointer-events-none udi:[&_svg]:shrink-0 udi:[&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}

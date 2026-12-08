@@ -58,7 +58,7 @@ function PopoverContent({
         <PopoverPrimitive.Popup
           data-slot="popover-content"
           className={cn(
-            'udi:z-1500 udi:w-72 udi:rounded-md udi:bg-popover udi:p-3 udi:text-sm udi:text-popover-foreground udi:shadow-md udi:ring-1 udi:ring-foreground/10 udi:outline-none udi:data-open:animate-in udi:data-open:fade-in-0 udi:data-open:zoom-in-95 udi:data-closed:animate-out udi:data-closed:fade-out-0 udi:data-closed:zoom-out-95',
+            'udi:z-1500 udi:w-72 udi:rounded-lg udi:bg-popover udi:p-3 udi:text-sm udi:text-popover-foreground udi:ring-1 udi:ring-input udi:outline-none udi:data-open:animate-in udi:data-open:fade-in-0 udi:data-open:zoom-in-95 udi:data-closed:animate-out udi:data-closed:fade-out-0 udi:data-closed:zoom-out-95',
             className,
           )}
           {...props}

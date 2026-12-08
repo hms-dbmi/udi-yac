@@ -55,11 +55,12 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run",
+    "test": "node scripts/figma-tokens.mjs --check && vitest run",
     "test:css": "node test/no-global-css-leaks.mjs",
     "test:ssr": "node test/ssr-import.mjs",
     "test:watch": "vitest",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "figma-tokens": "node scripts/figma-tokens.mjs"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx,json,css,md,html,yaml,yml}": "prettier --write"
@@ -67,7 +68,7 @@
   "devDependencies": {
     "@base-ui/react": "^1.9.0",
     "@eslint/js": "^10.0.1",
-    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/inter": "^5.3.1",
     "@microsoft/api-extractor": "^7.60.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
