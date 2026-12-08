@@ -1,6 +1,10 @@
 export { UDIVis } from './UDIVis';
 export type { UDIVisProps } from './UDIVis';
-export { UDIToolkitProvider, UDIToolkitContext } from './UDIToolkitProvider';
+export {
+  UDIToolkitProvider,
+  UDIToolkitContext,
+  UDISelectionScope,
+} from './UDIToolkitProvider';
 export type {
   UDIToolkitProviderProps,
   UDIToolkitContextValue,

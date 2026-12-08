@@ -10,6 +10,7 @@ import type {
 } from '../stores/dashboardStore';
 import type { DataFiltersState, ExportedFilterState } from '../stores/dataFiltersStore';
 import type { MemoryBankState } from '../stores/memoryBankStore';
+import type { TabsState } from '../stores/tabsStore';
 import { DEFAULT_CARD_H, DEFAULT_CARD_W, MIN_CARD_H, MIN_CARD_W } from './gridDefaults';
 import { packAllRowMajor } from './gridPacking';
 
@@ -35,6 +36,13 @@ export interface SessionExport {
    *  their filters are rebuilt from the messages alone, row-level unless a
    *  FilterData call said otherwise. */
   filters?: ExportedFilterState;
+  /** This tab's name, when it isn't the default. The top level is the first tab. */
+  tabName?: string;
+  /** The other dashboard tabs, each a session of its own. Older exports, and
+   *  older udi-yac versions reading this one, see only the first tab. */
+  tabs?: SessionExport[];
+  /** Index of the tab that was open: 0 is the top level, 1 is `tabs[0]`. */
+  activeTab?: number;
 }
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -281,6 +289,26 @@ export function parseSessionExport(raw: unknown): ParseResult<SessionExport> {
     grid = { cols: raw.grid.cols, rowHeight: raw.grid.rowHeight };
   }
   const filters = parseFilterState(raw.filters);
+  const tabName =
+    typeof raw.tabName === 'string' && raw.tabName.trim()
+      ? raw.tabName.trim().slice(0, 100)
+      : undefined;
+  // Lenient: a tab that does not parse is dropped, not the whole session. One
+  // level only — a nested tab's own `tabs` are ignored.
+  const tabs = Array.isArray(raw.tabs)
+    ? raw.tabs.flatMap((t) => {
+        if (!isObject(t)) return [];
+        const r = parseSessionExport({ ...t, version: SESSION_EXPORT_VERSION, tabs: undefined });
+        return r.ok ? [r.value] : [];
+      })
+    : [];
+  const activeTab =
+    typeof raw.activeTab === 'number' &&
+    Number.isInteger(raw.activeTab) &&
+    raw.activeTab >= 0 &&
+    raw.activeTab <= tabs.length
+      ? raw.activeTab
+      : undefined;
   return {
     ok: true,
     value: {
@@ -295,6 +323,9 @@ export function parseSessionExport(raw: unknown): ParseResult<SessionExport> {
       layout: layoutResult.value,
       ...(grid ? { grid } : {}),
       ...(filters ? { filters } : {}),
+      ...(tabName ? { tabName } : {}),
+      ...(tabs.length ? { tabs } : {}),
+      ...(activeTab ? { activeTab } : {}),
     },
   };
 }
@@ -347,4 +378,30 @@ export function currentSessionExport(
 
 export function layoutItems(layout: DashboardLayout): Layout {
   return layout.items;
+}
+
+/**
+ * Every tab's session in one export: the first tab at the top level (what an
+ * older reader opens), the rest under `tabs`. A lone tab with the default name
+ * exports exactly as before tabs existed.
+ */
+export function currentTabsExport(
+  state: Pick<TabsState, 'tabs' | 'activeTabId'>,
+  defaultName: string,
+): SessionExport {
+  const [first, ...rest] = state.tabs.map((t) => {
+    const session = currentSessionExport(
+      t.conversation.getState(),
+      t.dashboard.getState(),
+      t.dataFilters.getState(),
+      t.memoryBank,
+    );
+    return t.name === defaultName ? session : { ...session, tabName: t.name };
+  });
+  const active = state.tabs.findIndex((t) => t.id === state.activeTabId);
+  return {
+    ...first,
+    ...(rest.length ? { tabs: rest } : {}),
+    ...(active > 0 ? { activeTab: active } : {}),
+  };
 }

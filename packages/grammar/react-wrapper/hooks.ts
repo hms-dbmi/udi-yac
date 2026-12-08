@@ -1,5 +1,6 @@
 import * as React from 'react';
 import {
+  SelectionScopeContext,
   UDIToolkitContext,
   type DataPackageStatus,
 } from './UDIToolkitProvider';
@@ -38,19 +39,25 @@ export function useDataPackageStatus(): DataPackageStatus {
 /**
  * Stable callback that wraps `clearAllSelections`. Resolved promise so
  * callers can `await` it in reset handlers. Identity-stable across renders
- * — safe to depend on in effects.
+ * — safe to depend on in effects. Clears the enclosing `UDISelectionScope`
+ * unless `scope` is given.
  */
-export function useClearAllSelections(): () => Promise<void> {
-  return React.useCallback(() => clearAllSelections(), []);
+export function useClearAllSelections(scope?: string): () => Promise<void> {
+  const fallback = React.useContext(SelectionScopeContext);
+  const effective = scope ?? fallback;
+  return React.useCallback(() => clearAllSelections(effective), [effective]);
 }
 
 /**
  * Subscribe to the shared selection state. Returns the current `DataSelections`
  * snapshot, re-rendering only when the selection hash flips (not on every
  * 60 Hz brush tick during a drag — the underlying store coalesces). Starts
- * out empty during the initial async load of ce-entry, then fills in.
+ * out empty during the initial async load of ce-entry, then fills in. Reads
+ * the enclosing `UDISelectionScope` unless a scope is given.
  */
-export function useSelections(): DataSelections {
+export function useSelections(scopeProp?: string): DataSelections {
+  const fallback = React.useContext(SelectionScopeContext);
+  const scope = scopeProp ?? fallback;
   const [snapshot, setSnapshot] = React.useState<DataSelections>({});
 
   React.useEffect(() => {
@@ -58,7 +65,7 @@ export function useSelections(): DataSelections {
     let unsub: (() => void) | null = null;
 
     const refresh = async () => {
-      const next = await getDataSelections();
+      const next = await getDataSelections(scope);
       if (cancelled) return;
       // getDataSelections returns a reference-stable snapshot per
       // selectionHash, so React's bail-out on equal state works — this
@@ -69,9 +76,12 @@ export function useSelections(): DataSelections {
     void (async () => {
       await refresh();
       if (cancelled) return;
-      const u = await subscribeToSelections(() => {
-        if (!cancelled) void refresh();
-      });
+      const u = await subscribeToSelections(
+        () => {
+          if (!cancelled) void refresh();
+        },
+        { scope },
+      );
       if (cancelled) {
         u();
         return;
@@ -83,7 +93,7 @@ export function useSelections(): DataSelections {
       cancelled = true;
       unsub?.();
     };
-  }, []);
+  }, [scope]);
 
   return snapshot;
 }
@@ -154,6 +164,8 @@ export interface UseQueryDataMapOptions<
  * hook then routes results to the callback (typically a Zustand / Pinia
  * setter) and the host doesn't re-render on every settle.
  *
+ * Queries in `options.scope`, else in the enclosing `UDISelectionScope`.
+ *
  * Re-runs when: the spec content changes, `enabled` flips on, or any brush /
  * external selection update fires through `subscribeToSelections`. Spec deps
  * are content-fingerprinted (`JSON.stringify`) so inline object literals
@@ -211,6 +223,8 @@ export function useQueryData(
   // tearing on object-identity churn from inline literals.
   const fingerprint = React.useMemo(() => JSON.stringify(input), [input]);
   const enabled = options?.enabled ?? true;
+  const fallbackScope = React.useContext(SelectionScopeContext);
+  const scope = options?.scope ?? fallbackScope;
 
   React.useEffect(() => {
     if (!enabled) return;
@@ -303,9 +317,12 @@ export function useQueryData(
     });
 
     void runCycle();
-    void subscribeToSelections(() => {
-      if (!cancelled) void runCycle();
-    }).then((u) => {
+    void subscribeToSelections(
+      () => {
+        if (!cancelled) void runCycle();
+      },
+      { scope },
+    ).then((u) => {
       if (cancelled) u();
       else unsub = u;
     });
@@ -314,7 +331,7 @@ export function useQueryData(
       cancelled = true;
       unsub?.();
     };
-  }, [fingerprint, enabled, inputShapeIsSingle]);
+  }, [fingerprint, enabled, inputShapeIsSingle, scope]);
 
   if (inputShapeIsSingle) {
     return results[''] ?? INITIAL_LOADING_RESULT;

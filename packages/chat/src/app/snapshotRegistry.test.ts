@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createConversationStore } from '@/features/chat/stores/conversationStore';
-import { createDashboardStore } from '@/features/dashboard/stores/dashboardStore';
-import { createDataFiltersStore } from '@/features/dashboard/stores/dataFiltersStore';
+import { createDataPackageStore } from '@/features/data-package/stores/dataPackageStore';
+import { createTabsStore } from '@/features/dashboard/stores/tabsStore';
 import {
   __resetSnapshotRegistryForTests,
   captureCurrentSession,
+  currentConversationId,
   registerSnapshotSource,
 } from './snapshotRegistry';
 
@@ -12,7 +12,11 @@ afterEach(() => {
   __resetSnapshotRegistryForTests();
 });
 
-const dataFilters = createDataFiltersStore();
+const tabsWith = (content: string) => {
+  const tabs = createTabsStore(createDataPackageStore());
+  tabs.getState().getActiveTab().conversation.getState().addMessage({ role: 'user', content });
+  return tabs;
+};
 
 describe('snapshotRegistry', () => {
   it('returns null when no source has been registered', () => {
@@ -20,10 +24,7 @@ describe('snapshotRegistry', () => {
   });
 
   it('captures messages + dashboard export after registration', () => {
-    const conversation = createConversationStore();
-    const dashboard = createDashboardStore();
-    conversation.getState().addMessage({ role: 'user', content: 'hello' });
-    registerSnapshotSource({ conversation, dashboard, dataFilters });
+    registerSnapshotSource(tabsWith('hello'));
 
     const snapshot = captureCurrentSession();
     expect(snapshot).not.toBeNull();
@@ -31,35 +32,48 @@ describe('snapshotRegistry', () => {
     expect(snapshot?.conversation.messages).toEqual([{ role: 'user', content: 'hello' }]);
     expect(snapshot?.layout).toEqual({ items: [] });
     expect(snapshot?.visualizations).toEqual([]);
+    // One default tab exports exactly as before tabs existed.
+    expect(snapshot).not.toHaveProperty('tabs');
+    expect(snapshot).not.toHaveProperty('tabName');
+  });
+
+  it('captures every tab, and the active tab and conversation', () => {
+    const tabs = tabsWith('first tab');
+    const id = tabs.getState().addTab({ name: 'Second' });
+    tabs
+      .getState()
+      .getTab(id)!
+      .conversation.getState()
+      .addMessage({ role: 'user', content: 'two' });
+    registerSnapshotSource(tabs);
+
+    const snapshot = captureCurrentSession();
+    expect(snapshot?.conversation.messages[0].content).toBe('first tab');
+    expect(snapshot?.tabs?.map((t) => [t.tabName, t.conversation.messages[0].content])).toEqual([
+      ['Second', 'two'],
+    ]);
+    expect(snapshot?.activeTab).toBe(1);
+    expect(currentConversationId()).toBe(
+      tabs.getState().getTab(id)!.conversation.getState().conversationId,
+    );
   });
 
   it('returns the latest registered source on overwrite', () => {
-    const c1 = createConversationStore();
-    c1.getState().addMessage({ role: 'user', content: 'first' });
-    registerSnapshotSource({ conversation: c1, dashboard: createDashboardStore(), dataFilters });
-
-    const c2 = createConversationStore();
-    c2.getState().addMessage({ role: 'user', content: 'second' });
-    registerSnapshotSource({ conversation: c2, dashboard: createDashboardStore(), dataFilters });
-
+    registerSnapshotSource(tabsWith('first'));
+    registerSnapshotSource(tabsWith('second'));
     expect(captureCurrentSession()?.conversation.messages[0].content).toBe('second');
   });
 
   it('returns null when the dashboard exporter throws', () => {
-    const conversation = createConversationStore();
-    const dashboard = createDashboardStore();
-    // Replace exportDashboard with a thrower — simulates the case where the
-    // dashboard store itself is the source of the crash.
-    const broken = {
-      ...dashboard,
-      getState: () => ({
-        ...dashboard.getState(),
-        exportDashboard: () => {
-          throw new Error('boom');
-        },
-      }),
-    } as typeof dashboard;
-    registerSnapshotSource({ conversation, dashboard: broken, dataFilters });
+    const tabs = tabsWith('x');
+    const dashboard = tabs.getState().getActiveTab().dashboard;
+    // The dashboard store itself is the source of the crash.
+    dashboard.setState({
+      exportDashboard: () => {
+        throw new Error('boom');
+      },
+    });
+    registerSnapshotSource(tabs);
     expect(captureCurrentSession()).toBeNull();
   });
 });

@@ -19,6 +19,9 @@ import userEvent from '@testing-library/user-event';
 const { queryDataSpy } = vi.hoisted(() => ({ queryDataSpy: vi.fn() }));
 
 vi.mock('udi-toolkit/react', () => ({
+  UDISelectionScope: ({ scope, children }: { scope: string; children: React.ReactNode }) => (
+    <div data-scope={scope}>{children}</div>
+  ),
   queryData: queryDataSpy,
   UDIVis: () => <div data-testid="udi-vis" />,
   UDIToolkitProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -464,6 +467,25 @@ describe('UDIChat — host filters', () => {
     expect(onFiltersChange).toHaveBeenLastCalledWith([{ ...sexFilter, origin: 'host' }]);
   });
 
+  it('gives each tab’s charts that tab’s selection scope', async () => {
+    render(
+      <UDIDashboard
+        {...seedConfig}
+        initialSession={{ ...seededSession, tabs: [{ ...seededSession, tabName: 'Second' }] }}
+      />,
+    );
+    // Both tabs stay mounted; each chart sits in its own tab's scope.
+    await vi.waitFor(() => {
+      const scopes = new Set(
+        screen
+          .getAllByTestId('udi-vis')
+          .map((el) => el.closest('[data-scope]')?.getAttribute('data-scope')),
+      );
+      expect(scopes.has('')).toBe(true);
+      expect([...scopes].some((s) => s?.startsWith('tab-'))).toBe(true);
+    });
+  });
+
   it('in the shared mode, makes it the column’s filter and reports it under the column', async () => {
     const onFiltersChange = vi.fn();
     render(
@@ -575,7 +597,7 @@ describe('UDIChat — cohort', () => {
       { groupby: ['sex'] },
       { rollup: { n: { op: 'count' } } },
     ]);
-    expect(options).toEqual({ displayDataOnly: true });
+    expect(options).toEqual({ displayDataOnly: true, scope: '' });
 
     rerender(<UDIChat {...props} onCohortChange={onCohortChange} />);
     await new Promise((r) => setTimeout(r, 400));
