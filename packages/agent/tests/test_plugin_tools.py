@@ -51,7 +51,16 @@ def test_a_valid_tool_is_accepted_and_its_schema_uri_dropped():
 
 
 @pytest.mark.parametrize(
-    "name", ["FilterData", "filterdata", "OpenTab", "RenderVisualization", "ListFieldValues"]
+    "name",
+    [
+        "FilterData",
+        "filterdata",
+        "OpenTab",
+        "RenderVisualization",
+        "ListFieldValues",
+        "UpdateDashboard",
+        "resetconversation",
+    ],
 )
 def test_built_in_names_are_reserved(name):
     assert "built-in tool" in _errors(_tool(name=name))

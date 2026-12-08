@@ -27,7 +27,7 @@ from typing import Any
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 
-from udiagent.tools import INTERNAL_ORCHESTRATOR_TOOLS, ORCHESTRATOR_TOOLS
+from udiagent.tools import INTERNAL_ORCHESTRATOR_TOOLS, ORCHESTRATOR_TOOLS, UI_ACTION_TOOLS
 
 #: Tool names a plugin may not take, compared casefolded. The orchestrator's
 #: own tools, the names it returns to the client, and the internal filter step.
@@ -36,7 +36,7 @@ RESERVED_TOOL_NAMES = frozenset(
     for name in (
         *(t["function"]["name"] for t in ORCHESTRATOR_TOOLS),
         *INTERNAL_ORCHESTRATOR_TOOLS,
-        "OfferIssueReport",
+        *(t["function"]["name"] for t in UI_ACTION_TOOLS),
         "RenderVisualization",
         "ApplyFilterOperations",
         "OpenTab",
