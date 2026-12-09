@@ -388,6 +388,7 @@ def _engine_from_config(spec: dict):
         row_cap=spec.get("rowCap", 5000),
         entity_schemas=spec.get("schemas"),
         package_extras=spec.get("package"),
+        max_row_cap=spec.get("maxRowCap"),
     )
 
 

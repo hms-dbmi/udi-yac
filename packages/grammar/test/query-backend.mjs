@@ -130,6 +130,15 @@ assert.equal(
 await backend.query({ source: src, offset: 5000 });
 assert.equal(calls[2].body.queries[0].offset, 5000, 'offset forwarded');
 
+// Requested row cap passthrough (a plugin reading a whole cohort).
+await backend.query({ source: src, rowCap: 50000 });
+assert.equal(calls[3].body.queries[0].rowCap, 50000, 'rowCap forwarded');
+assert.equal(
+  'rowCap' in calls[2].body.queries[0],
+  false,
+  'rowCap omitted when not set',
+);
+
 // ── error semantics ──────────────────────────────────────────────────────────
 const failing = createRemoteBackend({
   url: 'https://example.test/v1/yac/query',

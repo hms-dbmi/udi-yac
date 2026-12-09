@@ -41,6 +41,9 @@ export interface RemoteQueryRequest {
    *  ("load more"). Deterministic only when the spec carries an orderby on
    *  a unique key. */
   offset?: number;
+  /** Ask the server for a different cap on row-level results, granted up to
+   *  its `maxRowCap`. A result still over it comes back `truncated`. */
+  rowCap?: number;
 }
 
 /** One visualization's slice of a batched /v1/yac/query response. */
@@ -178,6 +181,7 @@ export function createRemoteBackend(
             transformation: q.request.transformation,
             displayDataOnly: q.request.displayDataOnly,
             ...(q.request.offset ? { offset: q.request.offset } : {}),
+            ...(q.request.rowCap ? { rowCap: q.request.rowCap } : {}),
           })),
         }),
       });

@@ -120,7 +120,7 @@ visualization rather than render a plausible wrong number.
 
 ### 2.2 `QueryEngine` (`engine.py`)
 
-`QueryEngine(connector, table_map, row_cap=5000, entity_schemas=None, package_extras=None)`.
+`QueryEngine(connector, table_map, row_cap=5000, entity_schemas=None, package_extras=None, max_row_cap=None)`.
 
 - `table_map`: entity name → physical table/view name (entity names may
   contain spaces; table names are SQL-safe).
@@ -138,7 +138,7 @@ visualization rather than render a plausible wrong number.
   by default. It cannot replace a key introspection sets (`name`, `udi:path`,
   `resources`).
 
-`run_query(source, transformation?, selections?, display_data_only?, offset?)`
+`run_query(source, transformation?, selections?, display_data_only?, offset?, row_cap?)`
 returns the client-facing result:
 
 ```jsonc
@@ -160,7 +160,10 @@ returns the client-facing result:
   row-level results are limited to `row_cap` and flagged `truncated`. A kde
   reads at most 50,000 input rows (whichever the backend returns first) and is
   flagged `truncated` with that cap when it hits it. `offset` pages past the cap ("load more") — deterministic only when the
-  spec orders by a unique key.
+  spec orders by a unique key. A query may ask for a different cap with
+  `rowCap`, granted up to the backend's `max_row_cap` (50,000 unless
+  configured); udi-yac's dashboard plugins ask for it to read every row of a
+  cohort's subjects at once.
 
 `run_batch(queries, selections)` runs many specs in one call and returns
 `{ vizId: result }`. **Per-viz error isolation**: a spec that fails (e.g. an
@@ -227,6 +230,7 @@ builds its own `{package: QueryEngine}` and serves the two endpoints with
       "Penguins": "penguins",
     },
     "rowCap": 5000, // optional (default 5000)
+    "maxRowCap": 50000, // optional (default 50000): the most a query's rowCap may ask for
   },
 
   // Multi-table package: a StarRocks connection + `schemas` so the compiler
@@ -427,7 +431,8 @@ current selection state, in one request):
       "source": [ { "name": "Penguins", "source": "penguins" } ],
       "transformation": [ /* named filter refs brush1, groupby, rollup, ... */ ],
       "displayDataOnly": false,                // optional
-      "offset": 0 } ] }                        // optional (load-more paging)
+      "offset": 0,                             // optional (load-more paging)
+      "rowCap": 50000 } ] }                    // optional (up to maxRowCap)
 
 // response
 { "results": {

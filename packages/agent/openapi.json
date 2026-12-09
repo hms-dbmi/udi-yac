@@ -1125,6 +1125,19 @@
             ],
             "title": "Offset",
             "description": "Row offset for paging row-level results past the cap (\"load more\")."
+          },
+          "rowCap": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rowcap",
+            "description": "Cap on row-level results for this query, granted up to the package's maxRowCap (50,000 unless configured). Omitted: the package's rowCap."
           }
         },
         "type": "object",

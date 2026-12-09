@@ -98,6 +98,10 @@ export interface QueryDataOptions {
   displayDataOnly?: boolean;
   /** The selection scope to read and bind (see `useSelectionStore`). Default `''`. */
   scope?: string;
+  /** Remote mode only: ask the server for a different cap on row-level
+   *  results (it grants up to its `maxRowCap`). Check `truncated` on the
+   *  result. The local engine never caps. */
+  rowCap?: number;
 }
 
 /**
@@ -134,6 +138,7 @@ export async function queryData(
       transformation: spec.transformation,
       selections: { ...scoped.dataSelections, ...selections },
       displayDataOnly: options?.displayDataOnly === true,
+      ...(options?.rowCap ? { rowCap: options.rowCap } : {}),
     });
   }
 
