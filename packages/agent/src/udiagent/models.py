@@ -167,6 +167,15 @@ class YACQueryItem(BaseModel):
         default=None,
         description='Row offset for paging row-level results past the cap ("load more").',
     )
+    rowCap: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "Cap on row-level results for this query, granted up to the "
+            "package's maxRowCap (50,000 unless configured). Omitted: the "
+            "package's rowCap."
+        ),
+    )
 
 
 class YACQueryRequest(BaseModel):

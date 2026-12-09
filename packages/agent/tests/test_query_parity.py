@@ -247,6 +247,35 @@ def test_row_level_cap_and_truncation():
     assert result["aggregated"] is False
 
 
+def test_requested_row_cap_is_granted_up_to_the_maximum():
+    """A query's `rowCap` replaces the backend's cap, up to `max_row_cap`."""
+    views = {"penguins": str(_SAMPLE_DATA / "penguins.csv")}
+    engine = QueryEngine(
+        DuckDBConnector(views=views),
+        table_map={"penguins": "penguins"},
+        row_cap=10,
+        max_row_cap=50,
+    )
+    source = {"name": "penguins", "source": "penguins.csv"}
+
+    more = engine.run_query(source=source, row_cap=30)
+    assert len(more["displayData"]) == 30
+    assert more["truncated"] == {"cap": 30, "sampled": False}
+
+    clamped = engine.run_query(source=source, row_cap=10_000)
+    assert len(clamped["displayData"]) == 50
+    assert clamped["truncated"] == {"cap": 50, "sampled": False}
+
+    # Through the batch path, as /v1/yac/query sends it.
+    batch = engine.run_batch([{"vizId": "plugin", "source": source, "rowCap": 20}])
+    assert len(batch["plugin"]["displayData"]) == 20
+
+    # The maximum never sits below the backend's own cap.
+    assert QueryEngine(
+        DuckDBConnector(views=views), table_map={}, row_cap=100, max_row_cap=5
+    ).max_row_cap == 100
+
+
 def test_offset_pages_row_level_results():
     """`offset` windows row-level results deterministically when the spec
     orders by a UNIQUE key (tie order is otherwise unspecified in SQL —
