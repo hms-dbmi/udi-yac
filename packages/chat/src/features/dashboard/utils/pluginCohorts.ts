@@ -231,7 +231,10 @@ async function splitByColumn(
   const pairs = rows
     .filter((row) => row[link.originKey] != null)
     .map((row) => ({ key: String(row[link.originKey]), value: row[splitBy.field] }));
-  const cohorts = splitCohorts(pairs, grouping, keep, subject);
+  const cohorts = splitCohorts(pairs, grouping, keep, subject, {
+    entity: name,
+    field: splitBy.field,
+  });
   if (cohorts.length > MAX_GROUPS) {
     throw new Error(
       `"${splitBy.field}" has ${cohorts.length} values; group them into at most ${MAX_GROUPS}.`,

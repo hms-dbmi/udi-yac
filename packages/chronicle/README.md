@@ -50,6 +50,17 @@ the survival view compares them. Chronicle reads the six PCX tables through
 the chat (`query`), by their pcx entity names (`TABLES[].entity` in
 [`src/core/schema.ts`](src/core/schema.ts)).
 
+Chronicle also filters the dashboard, through the chat's `onFilter`, and its
+pickers follow the dashboard's filters:
+
+- the multi-patient diagnosis and cohort pickers set those columns' filters;
+- "filter to this patient" (single view) and "filter to the N pinned" (multi
+  view) filter the patient key;
+- "filter to this group", over a survival curve, filters to that group.
+
+Each control reads "stop filtering …" while its filter holds, and a click then
+removes it. Opening a patient only moves the view; it never filters.
+
 ## As a component
 
 ```tsx

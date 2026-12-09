@@ -3,12 +3,16 @@
  * cohorts, say), each drawn as one curve with its patients beneath.
  */
 
+import type { ColumnFilter } from './filters';
+
 export interface Arm {
   key: string;
   label: string;
   short: string;
   color: string;
   ids: string[];
+  /** The host filter that selects this cohort, when the host gives one. */
+  filter?: ColumnFilter;
 }
 
 /** A cohort to show: who is in it, and optionally its color. */
@@ -17,6 +21,7 @@ export interface ChronicleCohort {
   label: string;
   keys: readonly string[];
   color?: string;
+  filter?: ColumnFilter;
 }
 
 /** Distinguishable curve colors for cohorts that bring none. */
@@ -29,5 +34,6 @@ export function cohortArms(cohorts: readonly ChronicleCohort[]): Arm[] {
     short: c.label.length > 14 ? `${c.label.slice(0, 13)}…` : c.label,
     color: c.color ?? COHORT_COLORS[i % COHORT_COLORS.length],
     ids: [...c.keys],
+    ...(c.filter ? { filter: c.filter } : {}),
   }));
 }

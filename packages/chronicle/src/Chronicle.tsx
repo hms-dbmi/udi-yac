@@ -12,6 +12,13 @@ import { buildProfiles, type AnchorId } from './story/multi';
 import { cohortArms, type ChronicleCohort } from './story/arms';
 import type { Endpoint } from './story/km';
 import type { Selection } from './selection';
+import {
+  columnOf,
+  isFilteredTo,
+  toggleFilter,
+  type ColumnFilter,
+  type OnFilter,
+} from './story/filters';
 
 export type ChronicleView = 'single' | 'multi' | 'km';
 
@@ -32,6 +39,14 @@ export interface ChronicleProps {
   initialPatientId?: string;
   /** The title and the "what the drawing assumes" footer. Default true. */
   chrome?: boolean;
+  /** The host's filters, so the controls that set them show what is in place. */
+  filters?: readonly ColumnFilter[];
+  /**
+   * Set a host filter (a udi-yac plugin's `onFilter`). Given, the patient
+   * view can filter to its patient, the multi-patient diagnosis and cohort
+   * pickers and pins filter the host, and each survival group can be picked.
+   */
+  onFilter?: OnFilter;
 }
 
 /** Keep only the patients in `keys`. */
@@ -56,6 +71,8 @@ export function Chronicle({
   initialEndpoint,
   initialPatientId = '',
   chrome = true,
+  filters = [],
+  onFilter,
 }: ChronicleProps) {
   const [patientId, setPatientId] = useState<string>(initialPatientId);
   const [selection, setSelection] = useState<Selection>(null);
@@ -90,6 +107,19 @@ export function Chronicle({
   const activeId = roster.some((r) => r.id === patientId) ? patientId : (roster[0]?.id ?? '');
 
   const cohort = useMemo(() => computeCohort(bundle), [bundle]);
+
+  // The columns Chronicle filters the host on, as this delivery names them.
+  const columns = useMemo(
+    () => ({
+      patient:
+        columnOf(allPatients, 'patientLevel', 'patientId') ??
+        columnOf(allPatients, 'demographics', 'patientId'),
+      diagnosis: columnOf(allPatients, 'demographics', 'diagnosisCohort'),
+      dataCohort: columnOf(allPatients, 'demographics', 'dataCohort'),
+    }),
+    [allPatients],
+  );
+  const hostFilters = onFilter ? { filters, onFilter, columns } : undefined;
 
   const profiles = useMemo(() => buildProfiles(bundle), [bundle]);
 
@@ -191,6 +221,18 @@ export function Chronicle({
               .join(' · ')}
           </span>
         </div>
+        {hostFilters && columns.patient && (
+          <button
+            className="link"
+            onClick={() =>
+              toggleFilter(filters, hostFilters.onFilter, { ...columns.patient!, values: [p.id] })
+            }
+          >
+            {isFilteredTo(filters, { ...columns.patient, values: [p.id] })
+              ? 'stop filtering to this patient'
+              : 'filter to this patient'}
+          </button>
+        )}
         <label className="picker">
           another patient
           <select value={activeId} onChange={(e) => setPatientId(e.target.value)}>
@@ -213,6 +255,7 @@ export function Chronicle({
           onFocus={setPatientId}
           onAnchor={setAnchor}
           onOpenSingle={() => setView('single')}
+          hostFilters={hostFilters}
         />
       ) : view === 'multi' ? (
         <MultiPatient
@@ -226,6 +269,7 @@ export function Chronicle({
             setPatientId(id);
             setView('single');
           }}
+          hostFilters={hostFilters}
         />
       ) : (
         <>
