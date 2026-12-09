@@ -60,9 +60,15 @@ export interface UDIPluginProps {
    */
   cohorts: UDIPluginCohort[];
   /**
-   * Rows from the loaded tables, *without* the tab's filters — use `cohorts`
-   * to know whom to show. Unfiltered on purpose: a row-level filter such as
-   * "progression events" must not cut a timeline's other rows.
+   * Every row of each subject the tab's filters keep (the union of
+   * `cohorts`): the filters are lifted to the subject, so a row-level filter
+   * such as "progression events" keeps those patients' other rows, which a
+   * timeline needs. A new function whenever `cohorts` change, so read your
+   * tables in an effect on it. Against a server-side package it rejects when
+   * a table has more rows for these subjects than the server returns at once
+   * (50,000 unless the server's `maxRowCap` is lower), rather than return
+   * part of it. Table names match ignoring case and `_` versus space; a table
+   * the package lacks rejects with an error named `MissingTableError`.
    */
   query: (spec: UDIPluginQuery) => Promise<Row[]>;
   /** The chat's palette, for colors that match the charts. */

@@ -3,7 +3,7 @@ import { createDataPackageStore } from '@/features/data-package';
 import type { DataPackage } from '@/types/dataPackage';
 import { createDashboardStore } from '../stores/dashboardStore';
 import { createDataFiltersStore } from '../stores/dataFiltersStore';
-import { readSplitBy, resolveCohorts } from './pluginCohorts';
+import { PLUGIN_ROW_CAP, pluginQuery, readSplitBy, resolveCohorts } from './pluginCohorts';
 
 const queryData = vi.hoisted(() => vi.fn());
 vi.mock('udi-toolkit/react', async (importOriginal) => ({
@@ -20,7 +20,10 @@ const pkg = {
       name: 'Demographics',
       path: 'demographics.csv',
       schema: {
-        fields: [],
+        fields: [
+          { name: 'research_id', type: 'string' },
+          { name: 'gender', type: 'string' },
+        ],
         foreignKeys: [
           { fields: ['research_id'], reference: { resource: 'Patient', fields: ['research_id'] } },
         ],
@@ -77,5 +80,53 @@ describe('resolveCohorts', () => {
   it('reads split_by only when it names a table and a column', () => {
     expect(readSplitBy({})).toBeNull();
     expect(readSplitBy({ split_by: { entity: 'Demographics' } })).toBeNull();
+  });
+});
+
+describe('pluginQuery', () => {
+  const all = [{ id: 'all', label: 'All', entity: 'Patient', keys: ['a'] }];
+
+  it('lifts the tab filters to the subject and asks for the plugin row cap', async () => {
+    queryData.mockReset().mockResolvedValueOnce(rows([{ research_id: 'a' }]));
+    const s = stores();
+    s.dataFilters.getState().setFilter('col:Demographics.gender', {
+      dataSourceKey: 'Demographics',
+      type: 'point',
+      selection: { gender: ['Female'] },
+    });
+    // Named as another package might spell it.
+    await expect(
+      pluginQuery(s, 'tab-1', 'patient', all, { source: 'demographics' }),
+    ).resolves.toEqual([{ research_id: 'a' }]);
+    const [spec, selections, options] = queryData.mock.calls[0];
+    expect(spec.source).toEqual([{ name: 'Demographics', source: './data/pcx/demographics.csv' }]);
+    // A row-level filter on the plugin's own table still keeps every row of
+    // a matching patient: it reaches the table through the subject.
+    expect(spec.transformation[0].filter).toMatchObject({
+      name: 'col:Demographics.gender',
+      match: 'any',
+    });
+    expect(spec.transformation[0].filter.entityRelationship).toBeTruthy();
+    expect(selections['col:Demographics.gender']).toBeTruthy();
+    expect(options).toEqual({ displayDataOnly: true, scope: 'tab-1', rowCap: PLUGIN_ROW_CAP });
+  });
+
+  it('fails rather than return part of a table the server cut', async () => {
+    queryData.mockReset().mockResolvedValueOnce({
+      ...rows([{ research_id: 'a' }]),
+      truncated: { cap: 50000, sampled: false },
+    });
+    await expect(pluginQuery(stores(), '', 'Patient', all, { source: 'Patient' })).rejects.toThrow(
+      /more rows for these subjects than the server returns at once \(50000\)/,
+    );
+  });
+
+  it('reads nothing when the filters keep no one', async () => {
+    queryData.mockReset();
+    const none = [{ ...all[0], keys: [] }];
+    await expect(
+      pluginQuery(stores(), '', 'Patient', none, { source: 'Patient' }),
+    ).resolves.toEqual([]);
+    expect(queryData).not.toHaveBeenCalled();
   });
 });

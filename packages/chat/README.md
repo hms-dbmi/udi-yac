@@ -324,9 +324,12 @@ a new tab, when the agent opens one in the same reply). A plugin component (`UDI
   `all` cohort. For a tool declared with `split: true`, the agent may pass `split_by` (a column,
   and optionally a grouping of its values), and each group becomes a cohort. Recomputed when the
   filters change.
-- **`query(spec)`**: rows from the loaded tables, by entity name, _without_ the tab's filters.
-  Use `cohorts` to know whom to show, so a row-level filter does not cut a view's other rows.
-  Browser mode only for now: in server-side data mode row queries stop at the row cap.
+- **`query(spec)`**: every row of each subject the tab's filters keep, by entity name (matched
+  ignoring case and `_` versus space). The filters are lifted to the subject, so a row-level filter
+  such as "progression events" keeps those patients' other rows. A new function whenever `cohorts`
+  change: read tables in an effect on it. In server-side data mode it asks for up to 50,000 rows
+  per table (the agent grants up to the backend's `maxRowCap`) and rejects when a table has more,
+  rather than return part of it; a table the package lacks rejects with a `MissingTableError`.
 - **`palette`**: the chat's colors.
 
 Rules for a plugin package: render only scoped CSS (no resets, nothing on `:root`); take `react`

@@ -71,6 +71,22 @@ function pick<T extends string>(value: unknown, allowed: readonly T[]): T | unde
   return allowed.includes(value as T) ? (value as T) : undefined;
 }
 
+/**
+ * The six PCX tables through the host's `query`. A table the package lacks is
+ * reported as missing, not fatal. Any other failure (too many rows, say)
+ * rejects: a timeline without those rows would be wrong.
+ */
+export function readTables(query: PluginProps['query']): Promise<PcxBundle> {
+  const read = (entity: string) =>
+    query({ source: entity }).catch((e: unknown) => {
+      if (e instanceof Error && e.name === 'MissingTableError') return undefined;
+      throw e;
+    });
+  return Promise.all(TABLES.map((spec) => read(spec.entity))).then((tables) =>
+    parseRows(Object.fromEntries(TABLES.map((spec, i) => [spec.id, tables[i]]))),
+  );
+}
+
 /** Reads the six PCX tables through the host, then renders Chronicle for its cohorts. */
 function ChroniclePluginView({ args, cohorts, query, palette }: PluginProps) {
   const [bundle, setBundle] = useState<PcxBundle | null>(null);
@@ -78,11 +94,11 @@ function ChroniclePluginView({ args, cohorts, query, palette }: PluginProps) {
 
   useEffect(() => {
     let stale = false;
-    // A table the package lacks is reported as missing, not fatal.
-    Promise.all(TABLES.map((spec) => query({ source: spec.entity }).catch(() => undefined)))
-      .then((tables) => {
+    readTables(query)
+      .then((next) => {
         if (stale) return;
-        setBundle(parseRows(Object.fromEntries(TABLES.map((spec, i) => [spec.id, tables[i]]))));
+        setBundle(next);
+        setError(null);
       })
       .catch((e: unknown) => !stale && setError(e instanceof Error ? e.message : String(e)));
     return () => {
