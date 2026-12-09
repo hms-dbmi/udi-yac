@@ -95,7 +95,7 @@ describe('FilterScopeControl', () => {
   it('starts at rows and scopes the filter to the parent table', async () => {
     renderIn(<FilterControls filterId={ID} selection={group3} tweakable={false} />);
     expect(screen.getByRole('radio', { name: 'rows' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByText('Match per Patient:')).toBeInTheDocument();
+    expect(screen.getByText('Match per Patient')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('radio', { name: 'none' }));
     expect(filters.getState().filterScopes[ID]).toEqual({ entity: 'Patient', match: 'none' });

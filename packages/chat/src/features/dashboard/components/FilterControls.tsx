@@ -8,7 +8,9 @@ import { IntervalFilterComponent } from './IntervalFilterComponent';
 import { PointFilterComponent } from './PointFilterComponent';
 
 /**
- * The adjustment widget for one filter, by type. Edits go to
+ * The adjustment widget for one filter, by type, laid out as the design's
+ * Filter panel: the controls, then a grey footer with the scope and whatever
+ * `footer` adds (the filter bar's Remove). Edits go to
  * `dataFiltersStore.setFilter(filterId, …)`, which routes chat, host and brush
  * filters alike — so the chat, the brush widgets and the filter bar's popover
  * all render the same thing.
@@ -17,19 +19,20 @@ export function FilterControls({
   filterId,
   selection,
   tweakable,
+  footer,
 }: {
   filterId: string;
   selection: DataSelection;
   tweakable: boolean;
+  footer?: ReactNode;
 }) {
   const fields = Object.keys(selection.selection ?? {});
 
-  if (selection.type === 'interval') {
-    return (
-      <>
-        <FilterScopeControl filterId={filterId} selection={selection} />
-        <div className="udi:space-y-3 udi:p-2">
-          {fields.map((_, idx) => (
+  return (
+    <div className="udi:flex udi:flex-col">
+      <div className="udi:space-y-3 udi:p-2">
+        {selection.type === 'interval' ? (
+          fields.map((_, idx) => (
             <IntervalFilterComponent
               key={idx}
               dataSelection={selection}
@@ -37,23 +40,21 @@ export function FilterControls({
               tweakable={tweakable}
               filterKey={filterId}
             />
-          ))}
-        </div>
-      </>
-    );
-  }
-
-  return (
-    <>
-      <FilterScopeControl filterId={filterId} selection={selection} />
-      <div className="udi:p-2">
-        <PointFilterComponent
-          dataSelection={selection}
-          tweakable={tweakable}
-          filterKey={filterId}
-        />
+          ))
+        ) : (
+          <PointFilterComponent
+            dataSelection={selection}
+            tweakable={tweakable}
+            filterKey={filterId}
+          />
+        )}
       </div>
-    </>
+      {/* Hidden when the filter has no scope to pick and nothing was added. */}
+      <div className="udi:flex udi:flex-col udi:gap-2 udi:border-t udi:border-border udi:bg-muted udi:p-2 udi:empty:hidden">
+        <FilterScopeControl filterId={filterId} selection={selection} />
+        {footer}
+      </div>
+    </div>
   );
 }
 

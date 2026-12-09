@@ -10,7 +10,7 @@ import { StepNumberInput } from './StepNumberInput';
 import { DateBoundInput } from './DateBoundInput';
 import { cutPrecision } from '../utils/grouping';
 import type { DataFieldDomain } from '@/types/dataPackage';
-import type { RangeSelection } from 'udi-toolkit/react';
+import { formatTime, type RangeSelection } from 'udi-toolkit/react';
 
 interface IntervalFilterComponentProps {
   dataSelection: DataSelection;
@@ -268,7 +268,7 @@ export function IntervalFilterComponent({
   // The boxes show what the filter takes in, so they clamp too. Without a real
   // extent there is nothing to clamp to: they show the requested bounds.
   const shownRange = rangeMinMax.hasRange ? thumbRange : localRange;
-  const boundClass = 'udi:h-7 udi:w-24 udi:px-1.5 udi:text-sm udi:font-semibold';
+  const boundClass = 'udi:h-7 udi:w-20 udi:px-2 udi:text-sm';
 
   // An epoch date field is filtered by day: a date picker per bound, the lower
   // taking in its whole first day and the upper its whole last day. A year or
@@ -303,47 +303,63 @@ export function IntervalFilterComponent({
     );
   };
 
+  // The track's ends, compact ("4.1B") so a wide domain still fits beside its ticks.
+  const extentLabel = (n: number) =>
+    timeFormat
+      ? formatTime(n, timeFormat)
+      : new Intl.NumberFormat(undefined, {
+          notation: 'compact',
+          maximumFractionDigits: precision,
+        }).format(n);
+
   return (
-    <div className="udi:space-y-2">
-      <FilterTarget
-        entity={entity}
-        field={field}
-        fieldOptions={fieldOptions}
-        tweakable={tweakable}
-        onEntityChange={handleEntityChange}
-        onFieldChange={handleFieldChange}
-      />
-      {/* Wraps when two date inputs don't fit beside each other (the chat's
-          side panel is too narrow for them); number boxes stay on one line. */}
-      <div className="udi:flex udi:flex-wrap udi:items-center udi:gap-1.5 udi:text-sm">
-        {boundInput(0)}
-        <span className="udi:text-muted-foreground">to</span>
-        {boundInput(1)}
+    <div className="udi:space-y-3">
+      <div className="udi:flex udi:items-start udi:justify-between udi:gap-2">
+        <FilterTarget
+          entity={entity}
+          field={field}
+          fieldOptions={fieldOptions}
+          tweakable={tweakable}
+          onEntityChange={handleEntityChange}
+          onFieldChange={handleFieldChange}
+        />
         <Tooltip>
           <TooltipTrigger
             render={
               <Button
                 variant="ghost"
-                size="icon"
-                className="udi:h-6 udi:w-6"
+                size="icon-xs"
+                aria-label="Reset range"
+                className="udi:text-muted-foreground"
                 onClick={handleReset}
               />
             }
           >
-            <RotateCcw className="udi:h-3 udi:w-3" />
+            <RotateCcw />
           </TooltipTrigger>
           <TooltipContent>Reset range</TooltipContent>
         </Tooltip>
       </div>
       {isValid ? (
-        <Slider
-          value={thumbRange}
-          min={rangeMinMax.min}
-          max={rangeMinMax.max}
-          step={(rangeMinMax.max - rangeMinMax.min) / 100}
-          onValueChange={handleRangeChange}
-          onValueCommitted={handleRangeCommit}
-        />
+        <div className="udi:space-y-0.5">
+          <Slider
+            value={thumbRange}
+            min={rangeMinMax.min}
+            max={rangeMinMax.max}
+            step={(rangeMinMax.max - rangeMinMax.min) / 100}
+            onValueChange={handleRangeChange}
+            onValueCommitted={handleRangeCommit}
+          />
+          <div className="udi:flex udi:items-center udi:gap-1.5 udi:text-xs udi:font-semibold udi:text-udi-disabled">
+            <span>{extentLabel(rangeMinMax.min)}</span>
+            {/* Tick marks, as the design's range: a 1px line every 1/16th. */}
+            <span
+              aria-hidden
+              className="udi:h-2 udi:flex-1 udi:bg-[linear-gradient(to_right,var(--input)_1px,transparent_1px)] udi:bg-size-[6.25%_100%]"
+            />
+            <span>{extentLabel(rangeMinMax.max)}</span>
+          </div>
+        </div>
       ) : rangeMinMax.hasRange ? (
         <span className="udi:text-sm udi:text-destructive">Error: Invalid filter.</span>
       ) : (
@@ -351,6 +367,12 @@ export function IntervalFilterComponent({
           Range unavailable for {field} — showing the requested bounds only.
         </span>
       )}
+      {/* Wraps when two date inputs don't fit beside each other (the chat's
+          side panel is too narrow for them); number boxes stay on one line. */}
+      <div className="udi:flex udi:flex-wrap udi:items-center udi:justify-between udi:gap-2 udi:text-sm">
+        <span className="udi:flex udi:items-center udi:gap-1">Min {boundInput(0)}</span>
+        <span className="udi:flex udi:items-center udi:gap-1">Max {boundInput(1)}</span>
+      </div>
     </div>
   );
 }

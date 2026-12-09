@@ -153,12 +153,35 @@ describe('FilterToolbar', () => {
     expect(filters.getState().removedFilters['col:datasets.assay_type']).toBe(true);
   });
 
-  it('Reset clears every filter and keeps every chip', async () => {
+  it('Clear All clears every filter and keeps every chip', async () => {
     renderToolbar();
-    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Clear All' }));
 
     expect(assayChip()).toHaveTextContent('All');
     expect(screen.getByRole('button', { name: /File Size/ })).toHaveTextContent('All');
+  });
+
+  it("strikes through the agent's value once the filter moves off it", () => {
+    renderToolbar();
+    const agentValue = (values: string[]) => ({
+      dataSourceKey: 'datasets',
+      type: 'point' as const,
+      selection: { assay_type: values },
+    });
+    act(() =>
+      filters.setState({ agentSelections: { 'col:datasets.assay_type': agentValue(['AF']) } }),
+    );
+    expect(assayChip()).toHaveAttribute('data-changed');
+    expect(assayChip().querySelector('s')).toHaveTextContent('changed from AF');
+
+    // Back on the agent's value, in any order: no longer changed.
+    act(() =>
+      filters.setState({
+        agentSelections: { 'col:datasets.assay_type': agentValue(['MIBI', 'CODEX']) },
+      }),
+    );
+    expect(assayChip()).not.toHaveAttribute('data-changed');
+    expect(assayChip().querySelector('s')).toBeNull();
   });
 
   it('links a chip and its chat widget on hover, each lighting the other', async () => {
@@ -169,14 +192,14 @@ describe('FilterToolbar', () => {
       from: 'toolbar',
     });
     // Hovering from the toolbar lights the chat widget, not the chip itself.
-    expect(assayChip().className).not.toMatch(/ring-2/);
+    expect(assayChip()).not.toHaveAttribute('data-linked');
     await userEvent.unhover(assayChip());
     expect(filters.getState().hoveredFilter).toBeNull();
 
     // The chat widget hovered: its chip lights.
     act(() => filters.getState().setHoveredFilter({ id: 'col:datasets.assay_type', from: 'chat' }));
-    expect(assayChip().className).toMatch(/ring-2/);
-    expect(screen.getByRole('button', { name: /File Size/ }).className).not.toMatch(/ring-2/);
+    expect(assayChip()).toHaveAttribute('data-linked');
+    expect(screen.getByRole('button', { name: /File Size/ })).not.toHaveAttribute('data-linked');
   });
 
   it('edits a range by typing its bounds, with no Clear all beside its reset', async () => {

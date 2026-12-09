@@ -73,6 +73,14 @@
   --color-udi-primary-disabled: color-mix(in srgb, var(--primary), white 80%);
   --color-udi-primary-pressed: var(--ds-opacity-primary50);
   --color-udi-disabled: var(--ds-text-disabled);
+  /* Linked badge on a filter chip (Accents/Primary/Hover: darker, not lighter, than primary). */
+  --color-udi-primary-deep: var(--ds-accents-primary-hover);
+  /* A pressed or focused filter chip: Opacity/Primary25 over the background. */
+  --color-udi-primary-tint: color-mix(in srgb, var(--primary), var(--background) 75%);
+  /* A filter the user changed from the agent's value (Info/Warning). */
+  --color-udi-warning: var(--ds-info-warning-default);
+  --color-udi-warning-strong: var(--ds-info-warning-hover);
+  --color-udi-warning-pale: var(--ds-info-warning-extra-subtle);
   --shadow-udi-focus: var(--ds-pressed-primary);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);

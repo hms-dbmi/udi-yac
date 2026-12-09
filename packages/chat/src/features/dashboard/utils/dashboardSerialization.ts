@@ -217,10 +217,9 @@ const SCOPE_MATCHES = new Set(['any', 'all', 'none']);
 
 /** Lenient: an entry that isn't a well-formed selection or scope is dropped,
  *  and that filter falls back to what its messages say. */
-function parseFilterState(raw: unknown): ExportedFilterState | undefined {
-  if (!isObject(raw)) return undefined;
+function parseSelections(raw: unknown): ExportedFilterState['selections'] {
   const selections: ExportedFilterState['selections'] = {};
-  for (const [id, sel] of Object.entries(isObject(raw.selections) ? raw.selections : {})) {
+  for (const [id, sel] of Object.entries(isObject(raw) ? raw : {})) {
     if (
       isObject(sel) &&
       typeof sel.dataSourceKey === 'string' &&
@@ -230,6 +229,12 @@ function parseFilterState(raw: unknown): ExportedFilterState | undefined {
       selections[id] = sel as unknown as ExportedFilterState['selections'][string];
     }
   }
+  return selections;
+}
+
+function parseFilterState(raw: unknown): ExportedFilterState | undefined {
+  if (!isObject(raw)) return undefined;
+  const selections = parseSelections(raw.selections);
   const scopes: ExportedFilterState['scopes'] = {};
   for (const [id, scope] of Object.entries(isObject(raw.scopes) ? raw.scopes : {})) {
     if (
@@ -249,7 +254,7 @@ function parseFilterState(raw: unknown): ExportedFilterState | undefined {
   for (const [id, at] of Object.entries(isObject(raw.anchors) ? raw.anchors : {})) {
     if (typeof at === 'number' && Number.isFinite(at)) anchors[id] = at;
   }
-  return { selections, scopes, removed, origins, anchors };
+  return { selections, scopes, removed, origins, anchors, agent: parseSelections(raw.agent) };
 }
 
 export function parseSessionExport(raw: unknown): ParseResult<SessionExport> {

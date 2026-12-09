@@ -931,4 +931,51 @@ describe('dataFiltersStore', () => {
       expect(store.getState().filterScopes).toEqual({});
     });
   });
+
+  describe('agentSelections', () => {
+    const SEX = 'col:donors.sex';
+    const removeMessage = (id: string): Message => ({
+      role: 'assistant',
+      content: '',
+      tool_calls: [
+        {
+          function: {
+            name: 'FilterData',
+            arguments: { op: 'remove', id } as unknown as Record<string, string>,
+          },
+        },
+      ],
+    });
+
+    it('keeps what the agent set while the user edits the filter', () => {
+      const store = createDataFiltersStore();
+      store.getState().syncFiltersFromMessages([pointMessage('donors', 'sex', ['M'])], alwaysValid);
+      store.getState().setFilter(SEX, pointSel({ sex: ['F'] }));
+      expect(store.getState().agentSelections[SEX]).toEqual(pointSel({ sex: ['M'] }));
+      expect(store.getState().dataSelections[SEX]).toEqual(pointSel({ sex: ['F'] }));
+    });
+
+    it('forgets a column the agent removed, and everything on reset', () => {
+      const store = createDataFiltersStore();
+      const messages = [pointMessage('donors', 'sex', ['M'])];
+      store.getState().syncFiltersFromMessages(messages, alwaysValid);
+      store.getState().syncFiltersFromMessages([...messages, removeMessage(SEX)], alwaysValid);
+      expect(store.getState().agentSelections).toEqual({});
+
+      store.getState().syncFiltersFromMessages([pointMessage('donors', 'sex', ['M'])], alwaysValid);
+      store.getState().resetFilters();
+      expect(store.getState().agentSelections).toEqual({});
+    });
+
+    it('travels with an export into a fresh store', () => {
+      const messages = [pointMessage('donors', 'sex', ['M'])];
+      const source = createDataFiltersStore();
+      source.getState().syncFiltersFromMessages(messages, alwaysValid);
+      source.getState().setFilter(SEX, pointSel({ sex: ['F'] }));
+
+      const target = createDataFiltersStore();
+      target.getState().restoreFilterState(source.getState().exportFilterState(), messages);
+      expect(target.getState().agentSelections[SEX]).toEqual(pointSel({ sex: ['M'] }));
+    });
+  });
 });

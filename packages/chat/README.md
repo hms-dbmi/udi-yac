@@ -484,8 +484,10 @@ See [`src/data/hubmapRemote.ts`](src/data/hubmapRemote.ts) for the canonical inl
 - **Point filters**: checkbox selection for categorical fields
 - **Filters bar**: a chip per filter; each opens a popover with that filter's controls, **Clear
   all** (keep the filter, filter nothing — the chip reads "All") and **Remove filter** (drop the
-  chip and collapse the filter's chat item; expanding that item brings it back cleared). **Reset**
-  clears every filter.
+  chip and collapse the filter's chat item; expanding that item brings it back cleared). **Clear
+  All** clears every filter. A chip is amber, with the agent's value struck through, once the
+  user changes a filter the agent set; hovering a filter's chat item outlines its chip with a ↔
+  badge.
 - **Multi-select on charts**: hold a key over a chart and click bars, their axis labels, or its legend entries:
   - **Shift** picks a range: every category from the first click to the last, in axis or legend order.
   - **Ctrl** (**⌘** on macOS) toggles each click on its own.

@@ -292,7 +292,7 @@ function FieldValueList({
       {/* Select all / none, mixed while some are checked; a click
           from mixed checks the rest. The count says how much of
           the list is out of view. Outside the scroll, so it stays. */}
-      <div className="udi:flex udi:h-6 udi:items-center udi:gap-2 udi:border-b udi:border-border">
+      <div className="udi:flex udi:h-8 udi:items-center udi:gap-1 udi:border-b udi:border-border udi:px-2">
         <Checkbox
           id={allId}
           checked={allChecked}
@@ -351,24 +351,24 @@ function FieldValueList({
       )}
       {options.length > SEARCH_THRESHOLD && (
         <div className="udi:relative">
-          <Search className="udi:pointer-events-none udi:absolute udi:top-1/2 udi:left-2 udi:h-3 udi:w-3 udi:-translate-y-1/2 udi:text-muted-foreground" />
+          <Search className="udi:pointer-events-none udi:absolute udi:top-1/2 udi:left-2 udi:size-4 udi:-translate-y-1/2 udi:text-muted-foreground" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search values..."
             aria-label="Search values"
-            className="udi:h-7 udi:pl-7 udi:text-xs"
+            className="udi:h-8 udi:pl-8 udi:text-sm"
           />
         </div>
       )}
-      {/* Rows are 1.5rem, and the list's height a whole number of
+      {/* Rows are 2rem, and the list's height a whole number of
           them plus half, so a list that scrolls visibly cuts its
           last row in two. --udi-filter-rows sets the count (the
           chip popover asks for more). The edge shadows say the
           same where a half row alone is easy to miss. */}
       <ScrollArea
         scrollShadow
-        viewportClassName="udi:max-h-[calc((var(--udi-filter-rows,8)_+_0.5)_*_1.5rem)]"
+        viewportClassName="udi:max-h-[calc((var(--udi-filter-rows,8)_+_0.5)_*_2rem)]"
       >
         {visible.map(({ value, index }) => {
           // Display only — `value` itself still goes into the filter.
@@ -379,14 +379,15 @@ function FieldValueList({
           // which make an invalid id.
           const id = `${idPrefix}-${index}`;
           return (
-            <div key={value ?? '__null__'} className="udi:flex udi:h-6 udi:items-center udi:gap-2">
-              {/* The checkbox's hit area reaches 8px past its
-                  16px box by default, which on the last row spills
-                  out of the list and makes even a short one scroll.
-                  4px fills the 24px row exactly. */}
+            <div
+              key={value ?? '__null__'}
+              className="udi:flex udi:h-8 udi:items-center udi:gap-1 udi:px-2"
+            >
+              {/* The checkbox's hit area reaches 8px past its 14px box,
+                  inside the 32px row, so the last row doesn't spill out
+                  of the list and make even a short one scroll. */}
               <Checkbox
                 id={id}
-                className="udi:after:-inset-y-1"
                 checked={selected.includes(value)}
                 onCheckedChange={(checked) => onToggle(value, !!checked)}
               />
@@ -397,7 +398,7 @@ function FieldValueList({
                 htmlFor={id}
                 title={absent ? `${label} (${NO_MATCH})` : label}
                 className={cn(
-                  'udi:min-w-0 udi:text-xs udi:cursor-pointer',
+                  'udi:min-w-0 udi:text-sm udi:cursor-pointer',
                   absent && 'udi:text-muted-foreground udi:italic',
                 )}
               >
