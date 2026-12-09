@@ -1,12 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useMemo,
-  type ReactNode,
-} from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useMemo, type ReactNode } from 'react';
 import { useStore, type StoreApi } from 'zustand';
 import { clearAllSelections, disposeSelectionScope, UDISelectionScope } from 'udi-toolkit/react';
 import type { DownloadAction, EntityIconMap } from '@/features/dashboard';
@@ -31,18 +23,24 @@ import {
 } from '@/features/dashboard/stores/tabsStore';
 import { createGlobalStore, type GlobalState, type ReadOnlyOption } from '@/stores/globalStore';
 import { registerSnapshotSource } from './snapshotRegistry';
-
-interface UDIChatStores {
-  conversation: StoreApi<ConversationState>;
-  dashboard: StoreApi<DashboardState>;
-  dataPackage: StoreApi<DataPackageState>;
-  dataFilters: StoreApi<DataFiltersState>;
-  memoryBank: StoreApi<MemoryBankState>;
-  global: StoreApi<GlobalState>;
-  tabs: StoreApi<TabsState>;
-  /** The tab whose session stores these are. */
-  tabId: string;
-}
+import {
+  ApiConfigContext,
+  DEFAULT_DOWNLOAD_BUTTON_LABEL,
+  DownloadActionsContext,
+  DownloadButtonLabelContext,
+  EMPTY_ICON_MAP,
+  EntityIconsContext,
+  IssueReportingContext,
+  MascotContext,
+  PluginsContext,
+  SavedSessionsKeyContext,
+  SplashMessagesContext,
+  TrackerContext,
+  UDIChatContext,
+  type ApiConfig,
+  type MascotValue,
+  type UDIChatStores,
+} from './chatContexts';
 
 /** The stores every tab shares; a tab adds its own session stores. */
 type SharedStores = Pick<UDIChatStores, 'dataPackage' | 'global' | 'tabs'>;
@@ -57,8 +55,6 @@ function storesFor(shared: SharedStores, tab: DashboardTab): UDIChatStores {
     tabId: tab.id,
   };
 }
-
-const UDIChatContext = createContext<UDIChatStores | null>(null);
 
 /**
  * `readOnly` seeds the global store's starting mode when the stores are
@@ -225,8 +221,6 @@ export function useTabScope(): string {
 // Consumer-provided download actions
 // ---------------------------------------------------------------------------
 
-const PluginsContext = createContext<readonly UDIPlugin[]>([]);
-
 export function PluginsProvider({
   plugins,
   children,
@@ -249,8 +243,6 @@ export function usePluginForTool(name: string): UDIPlugin | undefined {
   const plugins = usePlugins();
   return useMemo(() => findPlugin(plugins, name), [plugins, name]);
 }
-
-const DownloadActionsContext = createContext<readonly DownloadAction[]>([]);
 
 export function DownloadActionsProvider({
   actions,
@@ -283,12 +275,7 @@ export function useDownloadActions(): readonly DownloadAction[] {
  * here": callers then hide the controls that would need it, so a component under
  * test needs no provider.
  */
-export interface ApiConfig {
-  apiBaseUrl: string;
-  authToken?: string;
-}
-
-const ApiConfigContext = createContext<ApiConfig>({ apiBaseUrl: '' });
+export type { ApiConfig };
 
 export function ApiConfigProvider({
   apiBaseUrl,
@@ -316,7 +303,6 @@ export function useApiConfig(): ApiConfig {
  * default, and so off in a component rendered without the provider: reports go
  * to the agent's LangFuse, which not every deployment has.
  */
-const IssueReportingContext = createContext(false);
 
 export const IssueReportingProvider = IssueReportingContext.Provider;
 
@@ -327,9 +313,6 @@ export function useIssueReporting(): boolean {
 // ---------------------------------------------------------------------------
 // Consumer-provided Download button label
 // ---------------------------------------------------------------------------
-
-const DEFAULT_DOWNLOAD_BUTTON_LABEL = 'Download Data';
-const DownloadButtonLabelContext = createContext<string>(DEFAULT_DOWNLOAD_BUTTON_LABEL);
 
 export function DownloadButtonLabelProvider({
   label,
@@ -354,8 +337,6 @@ export function useDownloadButtonLabel(): string {
 // Consumer-provided key for sessions saved in the browser
 // ---------------------------------------------------------------------------
 
-const SavedSessionsKeyContext = createContext<string | undefined>(undefined);
-
 export function SavedSessionsKeyProvider({
   storageKey,
   children,
@@ -379,9 +360,6 @@ export function useSavedSessionsKey(): string | undefined {
 // Consumer-provided entity icon overrides
 // ---------------------------------------------------------------------------
 
-const EMPTY_ICON_MAP: EntityIconMap = Object.freeze({});
-const EntityIconsContext = createContext<EntityIconMap>(EMPTY_ICON_MAP);
-
 export function EntityIconsProvider({
   icons,
   children,
@@ -402,15 +380,7 @@ export function useEntityIcons(): EntityIconMap {
 // ---------------------------------------------------------------------------
 // Consumer-provided mascot override
 // ---------------------------------------------------------------------------
-// Three-state so the default mascot is only rendered when the prop is
-// omitted entirely:
-//   - `undefined`: fall back to the built-in YAC mascot image
-//   - `null`: explicitly hide — render nothing where the mascot would go
-//   - any other ReactNode: render the consumer's node in place of the mascot
-
-type MascotValue = ReactNode | null | undefined;
-
-const MascotContext = createContext<MascotValue>(undefined);
+// Mascot: see `MascotValue` in chatContexts.ts for its three states.
 
 export function MascotProvider({ mascot, children }: { mascot: MascotValue; children: ReactNode }) {
   return <MascotContext.Provider value={mascot}>{children}</MascotContext.Provider>;
@@ -427,8 +397,6 @@ export function useMascot(): MascotValue {
 // Any array (including `[]`) → use exactly those; empty array hides the
 // speech bubble entirely. That lets consumers opt out of the prompt without
 // adding a separate flag.
-
-const SplashMessagesContext = createContext<readonly string[] | undefined>(undefined);
 
 export function SplashMessagesProvider({
   messages,
@@ -454,9 +422,6 @@ export function useSplashMessages(): readonly string[] | undefined {
 // on `UDIChatConfig`, the callable is a no-op. Exceptions thrown by the
 // consumer's tracker are swallowed — an analytics failure must never
 // break the chat.
-
-const NOOP_TRACKER: TrackerFn = () => {};
-const TrackerContext = createContext<TrackerFn>(NOOP_TRACKER);
 
 export function TrackerProvider({
   onEvent,

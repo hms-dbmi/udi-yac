@@ -84,6 +84,10 @@
   --color-udi-warning-strong: var(--ds-info-warning-hover);
   --color-udi-warning-pale: var(--ds-info-warning-extra-subtle);
   --shadow-udi-focus: var(--ds-pressed-primary);
+  /* A chart card hovered, or linked to what is hovered elsewhere
+     (Accents/Secondary/Default and the Pressed Secondary glow). */
+  --color-udi-linked: var(--ds-accents-secondary-default);
+  --shadow-udi-glow: var(--ds-pressed-secondary);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);

@@ -9,7 +9,7 @@ import type {
 } from '@/types/messages';
 import type { DataFiltersState, DataSelections } from './dataFiltersStore';
 import type { DataPackageState } from '@/features/data-package';
-import type { MemoryBankState } from './memoryBankStore';
+import type { CloseNote, MemoryBankState } from './memoryBankStore';
 import type { EntityRelationship } from '@/types/dataPackage';
 import type { DataTransformation } from 'udi-toolkit';
 import {
@@ -122,6 +122,8 @@ export interface DashboardExportVisualization {
   template?: TemplateProvenance;
   /** Categories drawn largest total first. Written only when set. */
   sortByTotal?: boolean;
+  /** On a closed chart the user closed: where and when. */
+  closed?: CloseNote;
 }
 
 /** A plugin view on the grid, opened by the agent's call to one of its tools. */
@@ -210,7 +212,13 @@ export interface DashboardState {
     /** Where a replaced chart goes. Without it, nothing is replaced. */
     memoryBankStore?: StoreApi<MemoryBankState>,
   ) => void;
-  closeVisualization: (key: string, memoryBankStore?: StoreApi<MemoryBankState>) => void;
+  /** `note` is for a close the user made: it puts a "You closed …" divider
+   *  in the chat. */
+  closeVisualization: (
+    key: string,
+    memoryBankStore?: StoreApi<MemoryBankState>,
+    note?: CloseNote,
+  ) => void;
   restoreFromMemoryBank: (
     key: string,
     memoryBankStore: StoreApi<MemoryBankState>,
@@ -694,10 +702,10 @@ export function createDashboardStore() {
       for (const [key, viz] of replaced) memoryBankStore?.getState().addToMemoryBank(key, viz);
     },
 
-    closeVisualization: (key, memoryBankStore) => {
+    closeVisualization: (key, memoryBankStore, note) => {
       const viz = get().activeVisualizations.get(key);
       if (viz && memoryBankStore) {
-        memoryBankStore.getState().addToMemoryBank(key, viz);
+        memoryBankStore.getState().addToMemoryBank(key, viz, note);
       }
       set((state) => {
         const next = new Map(state.activeVisualizations);
@@ -1208,7 +1216,8 @@ export function createDashboardStore() {
       const visualizations = [...state.activeVisualizations].map(([key, viz]) =>
         exportOne(key, viz),
       );
-      const closed = memoryBankStore?.getState().closedVisualizations;
+      const bank = memoryBankStore?.getState();
+      const closed = bank?.closedVisualizations;
       return {
         visualizations,
         ...(state.pluginCards.size
@@ -1216,7 +1225,12 @@ export function createDashboardStore() {
           : {}),
         layout: { items: state.layout.items.map((it) => ({ ...it })) },
         ...(closed
-          ? { removedVisualizations: [...closed].map(([key, viz]) => exportOne(key, viz)) }
+          ? {
+              removedVisualizations: [...closed].map(([key, viz]) => {
+                const note = bank?.closeNotes[key];
+                return { ...exportOne(key, viz), ...(note ? { closed: note } : {}) };
+              }),
+            }
           : {}),
       };
     },
@@ -1235,7 +1249,7 @@ export function createDashboardStore() {
         // otherwise share keys with this one's and keep its charts off the grid.
         const bank = memoryBankStore.getState();
         bank.clearMemoryBank();
-        for (const v of removed) bank.addToMemoryBank(v.key, restore(v));
+        for (const v of removed) bank.addToMemoryBank(v.key, restore(v), v.closed);
       }
       const pluginCards = new Map<string, PluginCard>(
         (payload.pluginCards ?? [])

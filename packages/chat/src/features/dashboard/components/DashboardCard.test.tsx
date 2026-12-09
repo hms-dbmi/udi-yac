@@ -170,12 +170,14 @@ describe('DashboardCard — read-only mode', () => {
     expect(screen.queryByRole('button', { name: /Rename visualization/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Drag card' })).toBeNull();
 
-    const labels = screen.getAllByRole('button').map((b) => b.textContent);
-    // Close and the tweak gear render no text, so assert on the count of what
-    // is left: the chart/table toggle, the category sort toggle and the info
-    // tooltip trigger.
-    expect(labels).toHaveLength(3);
-    expect(screen.getByRole('button', { name: 'Sort by total' })).toBeTruthy();
+    // What is left: the chart/table toggle's two buttons, the category sort
+    // toggle and the data info. No tweak, no menu (it would only hold Close).
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Sort by total',
+      'Show chart',
+      'Show table',
+      'About this data',
+    ]);
   });
 
   it('brings the editing controls back when read-only is left', async () => {

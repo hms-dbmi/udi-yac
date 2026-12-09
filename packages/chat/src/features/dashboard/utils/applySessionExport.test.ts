@@ -307,6 +307,39 @@ describe('closed charts and the sort flag', () => {
     expect(closed?.interactiveSpec).toBeTruthy();
   });
 
+  it('round-trips where and when the user closed a chart; restoring drops it', () => {
+    const live = withBank();
+    applySessionExport(
+      session({ visualizations: [viz('0-0'), viz('1-0'), viz('2-0')], layout: { items: [] } }),
+      live,
+      { donors: ['sex'] },
+    );
+    const note = { at: 1, time: 1_700_000_000_000 };
+    live.dashboard.getState().closeVisualization('1-0', live.memoryBank, note);
+    // Closed by the agent: no note, so no divider.
+    live.dashboard.getState().closeVisualization('2-0', live.memoryBank);
+
+    const exported = currentSessionExport(
+      live.conversation.getState(),
+      live.dashboard.getState(),
+      live.dataFilters.getState(),
+      live.memoryBank,
+    );
+    expect(exported.removedVisualizations?.map((v) => [v.key, v.closed])).toEqual([
+      ['1-0', note],
+      ['2-0', undefined],
+    ]);
+
+    const parsed = parseSessionExport(JSON.parse(JSON.stringify(exported)));
+    if (!parsed.ok) throw new Error(parsed.error);
+    const restored = withBank();
+    applySessionExport(parsed.value, restored, { donors: ['sex'] });
+    expect(restored.memoryBank.getState().closeNotes).toEqual({ '1-0': note });
+
+    restored.dashboard.getState().restoreFromMemoryBank('1-0', restored.memoryBank);
+    expect(restored.memoryBank.getState().closeNotes).toEqual({});
+  });
+
   it("replaces the previous session's closed charts", () => {
     const s = withBank();
     s.memoryBank.getState().addToMemoryBank('0-0', {} as never);

@@ -471,12 +471,12 @@ See [`src/data/hubmapRemote.ts`](src/data/hubmapRemote.ts) for the canonical inl
 - Auto-pinned visualizations from assistant responses
 - Interactive Vega-Lite charts via UDI Grammar spec → UDIVis (Vue CE)
 - **Cross-chart filtering**: brush selections on one chart filter all others
-- **Expand/collapse** visualizations to full width
 - **Table view toggle**: switch between chart and raw data table
 - **Field tweaking**: swap x/y/color encodings via dropdowns
 - **Spec inspector**: view/copy JSON spec, open in UDI Grammar Editor (lz-string compressed URL)
 - **Hover highlighting** across chat messages and dashboard cards
-- **Memory bank**: restore recently closed visualizations, also from the chart's struck-through chat card
+- **Chart toolbar**: controls appear on hover or focus (always on touch screens); sort, view toggle, field tweaks, the Split By row of a stratified chart, and a ⋯ menu with **Show message in chat** and **Close chart**
+- **Memory bank**: restore recently closed visualizations, also from the chart's struck-through chat card, or with **Undo** on the _You closed …_ line the chat shows where the user closed it. Session exports keep where and when (`closed: {at, time}` on each `removedVisualizations` entry)
 
 ### Data Filtering
 
