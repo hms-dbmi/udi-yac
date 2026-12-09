@@ -5,7 +5,6 @@
  */
 
 export { ChatPanel } from './components/ChatPanel';
-export { ConversationList } from './components/ConversationList';
 
 export { createConversationStore, type ConversationState } from './stores/conversationStore';
 

@@ -142,16 +142,9 @@ export function GridSettingsButton() {
         <TooltipTrigger
           render={
             <PopoverTrigger
-              render={
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="udi:h-7 udi:w-7 udi:p-0"
-                  aria-label="Display settings"
-                />
-              }
+              render={<Button variant="ghost" size="icon-sm" aria-label="Display settings" />}
             >
-              <Settings className="udi:h-3.5 udi:w-3.5" />
+              <Settings />
             </PopoverTrigger>
           }
         />

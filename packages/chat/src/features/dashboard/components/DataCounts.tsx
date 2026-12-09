@@ -15,7 +15,6 @@ import {
 import { buildCubeCountTransformation } from '../utils/cubeFilters';
 import { useToolkitSelections } from '../hooks/useToolkitSelections';
 import { joinDataPath } from '@/features/data-package';
-import { cn } from '@/lib/utils';
 import { DEFAULT_ENTITY_ICONS, FALLBACK_ENTITY_ICON } from '@/utils/entityIcons';
 import type { EntityIconMap } from '../types';
 
@@ -29,9 +28,7 @@ interface EntityChip {
   Icon: React.ComponentType<{ className?: string }>;
 }
 
-/** @param compact One line per chip ("501 donors") instead of the count over
- *  its label, for a header too narrow for the full chips. */
-export function DataCounts({ compact = false }: { compact?: boolean }) {
+export function DataCounts() {
   const dataPackage = useDataPackage((s) => s.dataPackage);
   const entityNames = useDataPackage((s) => s.entityNames);
   const loadingPhase = useDataPackage((s) => s.loadingPhase);
@@ -267,24 +264,11 @@ export function DataCounts({ compact = false }: { compact?: boolean }) {
   if (loadingPhase === 'fetching' || loadingPhase === 'idle') {
     if (loadingPhase === 'idle') return null;
     return (
-      <div className="udi:flex udi:items-center udi:gap-2">
-        {[1, 2, 3].map((i) => (
-          <div
-            key={i}
-            className={cn(
-              'udi:inline-flex udi:items-center udi:gap-1.5 udi:rounded-md udi:border udi:bg-muted udi:animate-pulse',
-              compact ? 'udi:px-3 udi:py-2' : 'udi:px-2.5 udi:py-1.5',
-            )}
-          >
-            <div className="udi:h-5 udi:w-5 udi:rounded udi:bg-muted-foreground/20" />
-            {compact ? (
-              <div className="udi:h-4 udi:w-24 udi:rounded udi:bg-muted-foreground/20" />
-            ) : (
-              <div className="udi:flex udi:flex-col udi:items-center udi:gap-1">
-                <div className="udi:h-4 udi:w-8 udi:rounded udi:bg-muted-foreground/20" />
-                <div className="udi:h-3 udi:w-12 udi:rounded udi:bg-muted-foreground/20" />
-              </div>
-            )}
+      <div className="udi:flex udi:items-center udi:gap-3">
+        {[1, 2].map((i) => (
+          <div key={i} className="udi:flex udi:h-9.5 udi:items-center udi:gap-2 udi:px-2">
+            <div className="udi:size-6 udi:animate-pulse udi:rounded-sm udi:bg-secondary" />
+            <div className="udi:h-4 udi:w-28 udi:animate-pulse udi:rounded-sm udi:bg-secondary" />
           </div>
         ))}
       </div>
@@ -296,8 +280,11 @@ export function DataCounts({ compact = false }: { compact?: boolean }) {
 
   const hasFilters = filterIds.length > 0;
 
+  // "29/102 Patients": the count the filters keep in bold, then the total. One
+  // line that scrolls sideways when there are more entities than fit: wrapping
+  // would take the charts' height.
   return (
-    <div className="udi:flex udi:items-center udi:gap-2 udi:flex-wrap">
+    <div className="udi:flex udi:items-center udi:gap-x-3 udi:overflow-x-auto udi:[scrollbar-width:thin]">
       {shownChips.map((chip) => {
         const filtered = filteredCounts[chip.id];
         const isFiltered =
@@ -309,53 +296,20 @@ export function DataCounts({ compact = false }: { compact?: boolean }) {
             onClick={() => globalStore.getState().setOverview(true, chip.id)}
             title={`${chip.label} — open data overview`}
             aria-label={`${chip.label}: ${chip.totalCount.toLocaleString()} rows. Open data overview.`}
-            className={cn(
-              'udi:inline-flex udi:cursor-pointer udi:items-center udi:rounded-md udi:border udi:bg-background udi:hover:bg-accent udi:focus-visible:ring-3 udi:focus-visible:ring-ring/50 udi:focus-visible:outline-none',
-              compact
-                ? 'udi:gap-1 udi:whitespace-nowrap udi:px-3 udi:py-2 udi:text-sm udi:font-medium'
-                : 'udi:gap-1.5 udi:px-2.5 udi:py-1.5',
-            )}
+            className="udi:inline-flex udi:h-9.5 udi:cursor-pointer udi:items-center udi:gap-2 udi:whitespace-nowrap udi:rounded-lg udi:px-2 udi:text-sm udi:tabular-nums udi:hover:bg-udi-surface-hover udi:focus-visible:shadow-udi-focus udi:focus-visible:outline-none"
           >
-            <chip.Icon
-              className={cn(
-                'udi:h-5 udi:w-5 udi:text-muted-foreground udi:shrink-0',
-                compact && 'udi:mr-0.5',
-              )}
-            />
-            {compact ? (
-              <>
-                <span className="udi:tabular-nums">
-                  {isFiltered ? (
-                    <>
-                      {filtered.toLocaleString()}
-                      <span className="udi:text-muted-foreground">
-                        /{chip.totalCount.toLocaleString()}
-                      </span>
-                    </>
-                  ) : (
-                    chip.totalCount.toLocaleString()
-                  )}
-                </span>
-                {chip.label}
-              </>
-            ) : (
-              <div className="udi:flex udi:flex-col udi:items-center udi:text-center udi:leading-tight">
-                <div className="udi:text-base udi:font-bold">
-                  {isFiltered ? (
-                    <>
-                      {filtered.toLocaleString()}
-                      <span className="udi:text-xs udi:font-normal udi:text-muted-foreground">
-                        {' '}
-                        / {chip.totalCount.toLocaleString()}
-                      </span>
-                    </>
-                  ) : (
-                    chip.totalCount.toLocaleString()
-                  )}
-                </div>
-                <span className="udi:text-xs udi:text-muted-foreground">{chip.label}</span>
-              </div>
-            )}
+            <chip.Icon className="udi:size-6 udi:shrink-0" />
+            <span>
+              {isFiltered ? (
+                <>
+                  <b>{filtered.toLocaleString()}/</b>
+                  {chip.totalCount.toLocaleString()}
+                </>
+              ) : (
+                <b>{chip.totalCount.toLocaleString()}</b>
+              )}{' '}
+              {chip.label}
+            </span>
           </button>
         );
       })}

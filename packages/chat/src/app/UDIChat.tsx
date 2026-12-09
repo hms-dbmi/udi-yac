@@ -59,7 +59,7 @@ import { applyTabbedSessionExport } from '@/features/dashboard/utils/applySessio
 import type { UDIGrammar, UDIPalette } from 'udi-toolkit/react';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { DashboardPanel } from '@/features/dashboard/components/DashboardPanel';
-import { ConversationList } from '@/features/chat/components/ConversationList';
+import { AllChats } from '@/features/chat/components/AllChats';
 import { useApiKey } from '@/features/chat/hooks/useApiKey';
 import { ErrorBoundary } from './ErrorBoundary';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -103,11 +103,10 @@ function UDIChatInner({
   const activeTabId = useTabs((s) => s.activeTabId);
   const mountedTabs = useTabs((s) => s.mounted);
   const scope = useTabScope();
-  const debugMode = useGlobal((s) => s.debugMode);
   const overviewOpen = useGlobal((s) => s.overviewOpen);
   const messages = useConversation((s) => s.messages);
   const sourceFields = useDataPackage((s) => s.sourceFields);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [allChatsOpen, setAllChatsOpen] = useState(false);
   const apiKey = useApiKey({ requireApiKey: requireApiKey === true, allowApiKey });
   const trackEvent = useTracker();
   const readOnly = useGlobal((s) => s.readOnly);
@@ -454,12 +453,6 @@ function UDIChatInner({
        */}
       {chatMounted && (
         <div style={{ display: readOnly ? 'none' : 'contents' }}>
-          {/* Sidebar drawer — debug mode only */}
-          {debugMode && drawerOpen && (
-            <div className="udi:w-56 udi:shrink-0 udi:border-r udi:bg-background udi:overflow-hidden udi:flex udi:flex-col">
-              <ConversationList />
-            </div>
-          )}
           {/*
            * Left region: chat and the data overview. Above 1200px both fit beside
            * the dashboard (400 + 400 + 400), so the region doubles in width and
@@ -471,7 +464,7 @@ function UDIChatInner({
            */}
           <div
             className={cn(
-              'udi:shrink-0 udi:min-w-[300px] udi:border-r udi:flex udi:flex-col udi:overflow-hidden',
+              'udi:shrink-0 udi:min-w-[300px] udi:flex udi:flex-col udi:overflow-hidden',
               overviewOpen ? 'udi:w-[400px] udi:@min-[1200px]/shell:w-[800px]' : 'udi:w-[400px]',
             )}
           >
@@ -492,22 +485,30 @@ function UDIChatInner({
                   overviewOpen && 'udi:hidden udi:@min-[1200px]/shell:flex',
                 )}
               >
-                <ChatPanel
-                  config={queryConfig}
-                  allowApiKey={allowApiKey}
-                  needsApiKey={apiKey.needsApiKey}
-                  hasApiKey={apiKey.hasApiKey}
-                  userKeyQuotaExceeded={apiKey.userKeyQuotaExceeded}
-                  pendingQuotaRetry={apiKey.pendingQuotaRetry}
-                  onSetApiKey={apiKey.setApiKey}
-                  onClearApiKey={apiKey.clearApiKey}
-                  onQuotaRebuff={apiKey.onQuotaRebuff}
-                  onNormalResponse={apiKey.onNormalResponse}
-                  onConsumePendingRetry={apiKey.consumePendingRetry}
-                  showDrawerToggle={debugMode}
-                  drawerOpen={drawerOpen}
-                  onToggleDrawer={() => setDrawerOpen((v) => !v)}
-                />
+                {/* All Chats takes the chat's place; the chat is CSS-hidden, not
+                    unmounted, for the same reason as below. */}
+                {allChatsOpen && <AllChats onClose={() => setAllChatsOpen(false)} />}
+                <div
+                  className={cn(
+                    'udi:flex udi:min-h-0 udi:flex-1 udi:flex-col',
+                    allChatsOpen && 'udi:hidden',
+                  )}
+                >
+                  <ChatPanel
+                    config={queryConfig}
+                    allowApiKey={allowApiKey}
+                    needsApiKey={apiKey.needsApiKey}
+                    hasApiKey={apiKey.hasApiKey}
+                    userKeyQuotaExceeded={apiKey.userKeyQuotaExceeded}
+                    pendingQuotaRetry={apiKey.pendingQuotaRetry}
+                    onSetApiKey={apiKey.setApiKey}
+                    onClearApiKey={apiKey.clearApiKey}
+                    onQuotaRebuff={apiKey.onQuotaRebuff}
+                    onNormalResponse={apiKey.onNormalResponse}
+                    onConsumePendingRetry={apiKey.consumePendingRetry}
+                    onShowAllChats={() => setAllChatsOpen(true)}
+                  />
+                </div>
               </div>
               {overviewOpen && (
                 <div className="udi:flex-1 udi:min-w-0 udi:flex udi:flex-col udi:overflow-hidden udi:@min-[1200px]/shell:border-l">
@@ -518,7 +519,7 @@ function UDIChatInner({
           </div>
         </div>
       )}
-      <div className="udi:relative udi:flex udi:flex-1 udi:min-w-0 udi:flex-col udi:overflow-hidden">
+      <div className="udi:relative udi:flex udi:min-w-0 udi:flex-1 udi:flex-col udi:overflow-hidden udi:pt-2 udi:pr-4 udi:pb-2 udi:pl-1">
         <TabStrip />
         <div className="udi:relative udi:min-h-0 udi:flex-1">
           {/* The recently used tabs stay mounted, hidden, so switching back keeps
@@ -559,10 +560,11 @@ function UDIChatInner({
 function ExploreDataButton({ onClick }: { onClick: () => void }) {
   return (
     <Button
+      size="lg"
       onClick={onClick}
-      className="udi:absolute udi:right-14 udi:bottom-3 udi:z-20 udi:h-11 udi:gap-2 udi:rounded-lg udi:border udi:border-udi-gray-300 udi:bg-udi-primary-700 udi:px-5 udi:text-base udi:text-white udi:shadow-lg udi:hover:bg-udi-primary-700/90"
+      className="udi:absolute udi:right-18 udi:bottom-5 udi:z-20 udi:gap-2 udi:px-5 udi:text-base udi:shadow-lg"
     >
-      <Sparkles className="udi:size-5" />
+      <Sparkles />
       Explore Data
     </Button>
   );

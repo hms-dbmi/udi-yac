@@ -22,7 +22,7 @@ Each dataset card offers two ways in:
 
 Inside the app, the bar at the top switches dataset or session at any time. Switching reloads the page, so anything you have not [saved](/udi-yac/docs/using/sessions/) is lost.
 
-To see what a dataset contains before you ask, open the **Data overview**: **Data overview** in the ⋯ menu at the top of the chat (or the **Data** tab on narrower screens), or any of the counts above the dashboard. It lists every table, how the tables join, and each field with its possible values. Hover a field to read its description.
+To see what a dataset contains before you ask, open the **Data overview**: the **Data Sources** button under the dashboard (or the **Data** tab on narrower screens), or any of the counts beside it. It lists every table, how the tables join, and each field with its possible values. Hover a field to read its description.
 
 ## Add your OpenAI key
 
