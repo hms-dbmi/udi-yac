@@ -1,9 +1,19 @@
 import { createStore } from 'zustand/vanilla';
 import type { ActiveVisualization } from './dashboardStore';
 
+/** When the user closed a chart: the message count at the time, which places
+ *  the chat's "You closed …" divider, and the clock time, for its card. */
+export interface CloseNote {
+  at: number;
+  time: number;
+}
+
 export interface MemoryBankState {
   closedVisualizations: Map<string, ActiveVisualization>;
-  addToMemoryBank: (key: string, viz: ActiveVisualization) => void;
+  /** Only for charts the user closed: one the agent closed or replaced says so
+   *  in its reply, and an old session's closed charts have no record. */
+  closeNotes: Record<string, CloseNote>;
+  addToMemoryBank: (key: string, viz: ActiveVisualization, note?: CloseNote) => void;
   removeFromMemoryBank: (key: string) => void;
   clearMemoryBank: () => void;
 }
@@ -11,12 +21,16 @@ export interface MemoryBankState {
 export function createMemoryBankStore() {
   return createStore<MemoryBankState>()((set) => ({
     closedVisualizations: new Map(),
+    closeNotes: {},
 
-    addToMemoryBank: (key, viz) => {
+    addToMemoryBank: (key, viz, note) => {
       set((state) => {
         const next = new Map(state.closedVisualizations);
         next.set(key, viz);
-        return { closedVisualizations: next };
+        const closeNotes = { ...state.closeNotes };
+        if (note) closeNotes[key] = note;
+        else delete closeNotes[key];
+        return { closedVisualizations: next, closeNotes };
       });
     },
 
@@ -24,10 +38,12 @@ export function createMemoryBankStore() {
       set((state) => {
         const next = new Map(state.closedVisualizations);
         next.delete(key);
-        return { closedVisualizations: next };
+        const closeNotes = { ...state.closeNotes };
+        delete closeNotes[key];
+        return { closedVisualizations: next, closeNotes };
       });
     },
 
-    clearMemoryBank: () => set({ closedVisualizations: new Map() }),
+    clearMemoryBank: () => set({ closedVisualizations: new Map(), closeNotes: {} }),
   }));
 }

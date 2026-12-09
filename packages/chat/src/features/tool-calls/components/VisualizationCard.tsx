@@ -43,6 +43,11 @@ export function VisualizationCard({
   const palette = usePalette();
   const activeVisualizations = useDashboard((s) => s.activeVisualizations);
   const closedVisualizations = useMemoryBank((s) => s.closedVisualizations);
+  const closeNote = useMemoryBank((s) =>
+    messageIndex != null && toolCallIndex != null
+      ? s.closeNotes[`${messageIndex}-${toolCallIndex}`]
+      : undefined,
+  );
   const dashboardStore = useDashboardStore();
   const memoryBankStore = useMemoryBankStore();
   const dataPackageStore = useDataPackageStore();
@@ -77,7 +82,11 @@ export function VisualizationCard({
       <ClosedMessageCard
         icon={Presentation}
         title={title || 'Visualization'}
-        note="Closed, in the memory bank"
+        note={
+          closeNote
+            ? `Closed at ${new Date(closeNote.time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+            : 'Closed, in the memory bank'
+        }
         action={
           vizKey && (
             <Button

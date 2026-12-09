@@ -89,7 +89,7 @@ export function EditableCardTitle({ vizKey, viz, onEditingChange }: EditableCard
       <span
         title={display}
         className={cn(
-          'udi:text-xs udi:font-medium udi:truncate udi:flex-1 udi:min-w-0 udi:text-left udi:px-1 udi:py-0.5',
+          'udi:text-sm udi:leading-5 udi:font-semibold udi:truncate udi:flex-1 udi:min-w-0 udi:text-left udi:px-1 udi:py-0.5',
           isRenamed && 'udi:italic',
         )}
       >
@@ -104,11 +104,11 @@ export function EditableCardTitle({ vizKey, viz, onEditingChange }: EditableCard
         ref={boxRef}
         // The border lives on the wrapper rather than the input so the two
         // buttons read as part of one text box. `h-6` matches the resting row
-        // height (set by the grip button) so entering edit mode cannot grow the
+        // height (the 48px header fits it) so entering edit mode cannot grow the
         // header, and focus is shown with a border colour rather than a ring —
         // a ring paints outside the box and would spill past the card edge.
         className={cn(
-          'udi:flex udi:h-6 udi:flex-1 udi:items-center udi:gap-0.5 udi:min-w-0 udi:rounded-md udi:border udi:border-input udi:pr-0.5',
+          'udi:flex udi:h-8 udi:flex-1 udi:items-center udi:gap-0.5 udi:min-w-0 udi:rounded-md udi:border udi:border-input udi:pr-0.5',
           'udi:bg-transparent udi:transition-colors udi:focus-within:border-ring udi:dark:bg-input/30',
         )}
       >
@@ -122,7 +122,7 @@ export function EditableCardTitle({ vizKey, viz, onEditingChange }: EditableCard
           // width, which the card header's grid track sizes itself against.
           // `size={1}` keeps the field purely flex-sized.
           size={1}
-          className="udi:h-5 udi:min-w-0 udi:flex-1 udi:bg-transparent udi:px-1.5 udi:text-xs udi:outline-none udi:placeholder:text-muted-foreground"
+          className="udi:h-6 udi:min-w-0 udi:flex-1 udi:bg-transparent udi:px-1.5 udi:text-sm udi:outline-none udi:placeholder:text-muted-foreground"
           onChange={(e) => setDraft(e.target.value)}
           onBlur={(e) => {
             // Clicking or tabbing onto accept/cancel keeps the session open —
@@ -186,7 +186,7 @@ export function EditableCardTitle({ vizKey, viz, onEditingChange }: EditableCard
       aria-label={`Rename visualization: ${display}`}
       onClick={startEditing}
       className={cn(
-        'udi:text-xs udi:font-medium udi:truncate udi:flex-1 udi:min-w-0 udi:text-left udi:cursor-text udi:rounded udi:px-1 udi:py-0.5',
+        'udi:text-sm udi:leading-5 udi:font-semibold udi:truncate udi:flex-1 udi:min-w-0 udi:text-left udi:cursor-text udi:rounded udi:px-1 udi:py-0.5',
         'udi:hover:bg-muted udi:focus-visible:outline-none udi:focus-visible:ring-2 udi:focus-visible:ring-ring/50',
         // A renamed card reads as the user's own label; italics mark that the
         // text no longer comes from the assistant.

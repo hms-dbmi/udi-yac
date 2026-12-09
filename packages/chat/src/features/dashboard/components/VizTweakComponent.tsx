@@ -30,6 +30,10 @@ interface VizTweakComponentProps {
    *  field. `stacked` (the chat's chart card): the design's labelled inputs,
    *  one per row at full width. */
   layout?: 'inline' | 'stacked';
+  /** The dashboard card splits a stratified chart's controls in two: `split`
+   *  (the stratifier and its groups, the card's Split By row, drawn as chips)
+   *  and `rest` (everything else, the card's tweak panel). Omitted: all. */
+  only?: 'split' | 'rest';
 }
 
 export function VizTweakComponent({
@@ -37,6 +41,7 @@ export function VizTweakComponent({
   messageIndex,
   toolCallIndex,
   layout = 'inline',
+  only,
 }: VizTweakComponentProps) {
   const labelPrefix = useId();
   const stacked = layout === 'stacked';
@@ -155,10 +160,21 @@ export function VizTweakComponent({
     ],
   );
 
+  const shownParams = useMemo(() => {
+    if (!only) return tweakableParams;
+    const stratifiers = new Set(
+      tweakableParams.flatMap((p) => (p.kind === 'grouping' ? [p.stratifier] : [])),
+    );
+    const isSplit = (p: TweakableParam) =>
+      p.kind === 'grouping' || (p.kind === 'binding' && stratifiers.has(p.field));
+    return tweakableParams.filter((p) => isSplit(p) === (only === 'split'));
+  }, [tweakableParams, only]);
+  const chips = only === 'split';
+
   // A chart that isn't on the dashboard has nothing to update: the store keys
   // tweaks by viz, so offering controls here would be offering dead ones.
   if (!viz) return null;
-  if (tweakableParams.length === 0) return null;
+  if (shownParams.length === 0) return null;
 
   return (
     <div className="udi:flex udi:flex-col udi:gap-1">
@@ -169,7 +185,7 @@ export function VizTweakComponent({
             : 'udi:flex udi:items-center udi:gap-2 udi:flex-wrap'
         }
       >
-        {tweakableParams.map((param, i) =>
+        {shownParams.map((param, i) =>
           param.kind === 'grouping' ? (
             <StratifierGroupingControl
               key={param.param}
@@ -205,13 +221,18 @@ export function VizTweakComponent({
               >
                 <SelectTrigger
                   aria-labelledby={stacked ? `${labelPrefix}-${i}` : undefined}
+                  aria-label={chips ? `Split by: ${param.label}` : undefined}
+                  size={chips ? 'sm' : 'default'}
                   className={
                     stacked
                       ? 'udi:h-8 udi:w-full udi:text-sm'
-                      : 'udi:h-7 udi:w-auto udi:min-w-[100px] udi:text-xs'
+                      : chips
+                        ? // The design's field chip: grey, square-ish, no border.
+                          'udi:data-[size=sm]:h-6 udi:w-auto udi:gap-0.5 udi:rounded-sm udi:border-0 udi:bg-secondary udi:px-1 udi:text-xs udi:font-medium'
+                        : 'udi:h-7 udi:w-auto udi:min-w-[100px] udi:text-xs'
                   }
                 >
-                  {!stacked && (
+                  {!stacked && !chips && (
                     <span className="udi:text-muted-foreground udi:mr-1">{param.label}:</span>
                   )}
                   <SelectValue>{optionLabel(param, param.field)}</SelectValue>

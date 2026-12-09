@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import type { BrushFilter } from '@/features/dashboard';
 import type { Message } from '@/types/messages';
-import { filterInterjections } from '../utils/filterInterjections';
+import { transcriptInterjections } from '../utils/transcriptInterjections';
 
 const text = (content: string): Message => ({ role: 'user', content });
 const filterCall = (field: string): Message =>
@@ -36,10 +36,10 @@ const brush = (id: string): BrushFilter =>
     selection: { dataSourceKey: 'donors', type: 'point', selection: {} },
   }) as unknown as BrushFilter;
 
-describe('filterInterjections', () => {
+describe('transcriptInterjections', () => {
   it('orders brushes by anchor and hidden filters by their message, merged', () => {
     const messages = [text('a'), filterCall('sex'), text('b'), text('c'), text('d')];
-    const out = filterInterjections(
+    const out = transcriptInterjections(
       messages,
       3,
       [brush('late'), brush('early'), brush('unanchored'), brush('trimmed')],
@@ -58,8 +58,30 @@ describe('filterInterjections', () => {
     ]);
   });
 
+  it('puts each closed chart where it was closed, in the order they were closed', () => {
+    const messages = [text('a'), text('b'), text('c')];
+    const out = transcriptInterjections(
+      messages,
+      0,
+      [brush('b1')],
+      { b1: 1 },
+      {
+        '2-0': { at: 1, time: 20 },
+        '0-0': { at: 1, time: 10 },
+        '4-0': { at: 9, time: 30 },
+      },
+    );
+    expect(out.map(({ key, at }) => [key, at])).toEqual([
+      ['brush-b1', 1],
+      ['closed-0-0', 1],
+      ['closed-2-0', 1],
+      // Past a trimmed transcript: after the last message.
+      ['closed-4-0', 3],
+    ]);
+  });
+
   it('shows no hidden-message filters while nothing is hidden', () => {
-    const out = filterInterjections([text('a'), filterCall('sex')], 0, [], {});
+    const out = transcriptInterjections([text('a'), filterCall('sex')], 0, [], {});
     expect(out).toEqual([]);
   });
 });

@@ -38,7 +38,11 @@ export {
   type DataSelections,
 } from './stores/dataFiltersStore';
 
-export { createMemoryBankStore, type MemoryBankState } from './stores/memoryBankStore';
+export {
+  createMemoryBankStore,
+  type CloseNote,
+  type MemoryBankState,
+} from './stores/memoryBankStore';
 export type { DashboardTab } from './stores/tabsStore';
 
 export {

@@ -33,20 +33,25 @@ The counts at the bottom of the dashboard show how many rows of each table pass 
 
 ## The card toolbar
 
-From left to right, the icons on a card:
+A card shows its title and a drag handle. Point at the card, or tab into it, and its controls appear; on a touch screen they are always shown. From left to right:
 
-| Icon      | Name                                        | What it does                                                                                                                                                                                                                                 |
-| --------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ⠿         | **Drag to reorder card**                    | Drag to move the card. Resize from its right or bottom edge.                                                                                                                                                                                 |
-| Title     | **Click to rename**                         | Give the chart your own title. Clear it to go back to the generated one.                                                                                                                                                                     |
-| Crosshair | **Show message in chat**                    | Scrolls the chat to the question that made this chart.                                                                                                                                                                                       |
-| Sliders   | **Tweak fields**                            | Shows the field dropdowns on the card.                                                                                                                                                                                                       |
-| Table     | **Show table** / **Show chart**             | Switches between the chart and the data behind it.                                                                                                                                                                                           |
-| Sort      | **Sort by total** / **Sort alphabetically** | Reorders the categories.                                                                                                                                                                                                                     |
-| Info      |                                             | Explains the chart and lists, in plain language, each step that turned the data into it.                                                                                                                                                     |
-| ✕         | **Close**                                   | Removes the card. Closed charts go to **Recently Closed** above the chat input, and **Memory bank** in the ⋯ menu at the top of the chat. Their chat cards are struck through with a **Restore** button. Restore them from any of the three. |
+| Icon        | Name                            | What it does                                                                                                      |
+| ----------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| ⠿           | **Drag to reorder card**        | Drag to move the card. Resize from its right or bottom edge.                                                      |
+| Title       | **Click to rename**             | Give the chart your own title. Clear it to go back to the generated one.                                          |
+| Sort        | **Sort by total**               | Orders the categories by size instead of alphabetically.                                                          |
+| Chart/Table | **Show chart** / **Show table** | Switches between the chart and the data behind it.                                                                |
+| Columns     | **Show all fields**             | In the table view, shows every column of the data, not only the charted ones.                                     |
+| Sliders     | **Tweak fields**                | Shows the field dropdowns on the card.                                                                            |
+| Layers      | **Split by**                    | On a chart split into groups, shows or hides its **Split By** row: the field it splits by, and its `groups`.      |
+| Database    | **About this data**             | Explains the chart and lists, in plain language, each step that turned the data into it.                          |
+| ⋯           | **More chart actions**          | **Show message in chat** scrolls the chat to the question that made this chart. **Close chart** removes the card. |
 
-Not every icon shows on every card: a chart with nothing to tweak has no sliders, and a table has no table toggle.
+A control that is switched on, such as **Sort by total**, stays visible and is tinted blue. Not every icon shows on every card: a chart with nothing to tweak has no sliders, and a table has no chart toggle. A narrow card drops **About this data** and shows only the button for the other view.
+
+## Close and restore charts
+
+When you close a chart, the chat marks the moment with a line, _You closed …_, and an **Undo** button that brings the chart straight back. The chart's chat card is struck through, with the time you closed it and a **Restore** button. Closed charts also go to **Recently Closed** above the chat input, and to **Memory bank** in the ⋯ menu at the top of the chat. Restore them from any of these.
 
 ## Ask the agent to rearrange charts
 

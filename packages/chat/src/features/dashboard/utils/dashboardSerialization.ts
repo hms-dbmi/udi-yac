@@ -179,6 +179,12 @@ function parseVisualization(raw: unknown, idx: number): ParseResult<DashboardExp
       spec: raw.spec as unknown as DashboardExportVisualization['spec'],
       template: parseTemplateProvenanceField(raw.template),
       ...(raw.sortByTotal === true ? { sortByTotal: true } : {}),
+      // Lenient: a malformed note only loses the chat's divider.
+      ...(isObject(raw.closed) &&
+      typeof raw.closed.at === 'number' &&
+      typeof raw.closed.time === 'number'
+        ? { closed: { at: raw.closed.at, time: raw.closed.time } }
+        : {}),
     },
   };
 }

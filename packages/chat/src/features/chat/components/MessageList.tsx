@@ -2,11 +2,11 @@ import { Fragment } from 'react';
 import { ArrowDown, Loader2 } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
-import { useConversation, useDataFilters, useGlobal } from '@/app/UDIChatContext';
+import { useConversation, useDataFilters, useGlobal, useMemoryBank } from '@/app/UDIChatContext';
 import { useBrushFilters } from '@/features/dashboard';
 import { MessageBubble } from './MessageBubble';
 import { InlineExamplePrompts } from './InlineExamplePrompts';
-import { filterInterjections } from '../utils/filterInterjections';
+import { transcriptInterjections } from '../utils/transcriptInterjections';
 import { useMessageListScroll } from '../hooks/useMessageListScroll';
 
 interface MessageListProps {
@@ -28,11 +28,18 @@ export function MessageList({
   const { contentRef, firstUnreadIndex, scrollToBottom } = useMessageListScroll(messages);
   const brushes = useBrushFilters();
   const brushAnchors = useDataFilters((s) => s.brushAnchors);
+  const closeNotes = useMemoryBank((s) => s.closeNotes);
 
   const displayed = messages.filter(
     (m, i) => i >= hiddenCount && (m.role !== 'system' || (debugMode && showSystemPrompts)),
   );
-  const interjections = filterInterjections(messages, hiddenCount, brushes, brushAnchors);
+  const interjections = transcriptInterjections(
+    messages,
+    hiddenCount,
+    brushes,
+    brushAnchors,
+    closeNotes,
+  );
   let nextInterjection = 0;
   const interjectionsUpTo = (index: number) => {
     const start = nextInterjection;
