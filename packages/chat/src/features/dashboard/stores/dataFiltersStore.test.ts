@@ -202,6 +202,23 @@ describe('dataFiltersStore', () => {
   });
 
   describe('applyChartSelection', () => {
+    it('writes a plugin view’s filter as origin plugin, anchored, and it survives an export', () => {
+      const store = createDataFiltersStore();
+      store
+        .getState()
+        .applyChartSelection('donors', ['sex'], pointSel({ sex: ['Female'] }), 3, [], 'plugin');
+      expect(store.getState().filterOrigins['col:donors.sex']).toBe('plugin');
+      expect(store.getState().brushAnchors['col:donors.sex']).toBe(3);
+
+      const target = createDataFiltersStore();
+      target.getState().restoreFilterState(store.getState().exportFilterState(), []);
+      expect(target.getState().filterOrigins['col:donors.sex']).toBe('plugin');
+
+      // Cleared by the view that made it: it goes, like a chart-made filter.
+      store.getState().applyChartSelection('donors', ['sex'], null, 3, [], 'plugin');
+      expect(store.getState().dataSelections['col:donors.sex']).toBeUndefined();
+    });
+
     const id = 'col:donors.sex';
 
     it('writes each field into its column filter, anchored where the chart made it', () => {
@@ -426,12 +443,13 @@ describe('dataFiltersStore', () => {
       });
     });
 
-    it('deletes a filter the host dropped, and ignores echoed chat/chart filters', () => {
+    it('deletes a filter the host dropped, and ignores echoed chat/chart/plugin filters', () => {
       const store = createDataFiltersStore();
       store.getState().applyExternalFilters([host('a', ['male'])]);
       store.getState().applyExternalFilters([
         { ...host('message-filter-0-0', ['male']), origin: 'chat' },
         { ...host('uuid-1::sex', ['male']), origin: 'chart' },
+        { ...host('col:donors.sex', ['male']), origin: 'plugin' },
       ]);
       expect(store.getState().dataSelections).toEqual({});
     });

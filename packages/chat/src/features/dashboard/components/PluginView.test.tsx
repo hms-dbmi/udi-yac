@@ -57,6 +57,8 @@ describe('PluginView', () => {
     expect(props.tool).toBe('chronicle_timeline');
     expect(props.args).toEqual({ view: 'km' });
     expect(await props.query({ source: 'Patient' })).toEqual([{ research_id: 'C1' }]);
+    expect(props.filters).toEqual([]);
+    expect(typeof props.onFilter).toBe('function');
   });
 
   it('keeps a failing plugin inside its card', async () => {

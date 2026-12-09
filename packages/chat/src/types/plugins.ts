@@ -48,6 +48,12 @@ export interface UDIPluginQuery {
   transformation?: DataTransformation[];
 }
 
+/** What a column filter keeps: a list of values, or an inclusive range. */
+export type UDIPluginFilterValue = { values: string[] } | { range: [number, number] };
+
+/** One of the tab's column filters, as a plugin reads it. */
+export type UDIPluginFilter = { entity: string; field: string } & UDIPluginFilterValue;
+
 /** What a plugin's component receives when the agent opens its view. */
 export interface UDIPluginProps {
   /** Which of the plugin's tools was called. */
@@ -73,6 +79,19 @@ export interface UDIPluginProps {
   query: (spec: UDIPluginQuery) => Promise<Row[]>;
   /** The chat's palette, for colors that match the charts. */
   palette: UDIPalette;
+  /**
+   * The tab's filters, one entry per filtered column (all-inclusive ones left
+   * out), whoever set them: show them in your controls, so those follow the
+   * tab when a filter changes elsewhere.
+   */
+  filters: UDIPluginFilter[];
+  /**
+   * Set the tab's filter on one column, as a chart click does: it filters
+   * every chart, shows as a chip and a chat card, and narrows `cohorts`
+   * (yours too). `null` removes the filter this view made. Table names match
+   * as in `query`; a column the package lacks is ignored.
+   */
+  onFilter: (entity: string, field: string, keep: UDIPluginFilterValue | null) => void;
 }
 
 /**

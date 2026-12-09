@@ -7,6 +7,8 @@ export type { SessionExport } from './features/dashboard/utils/dashboardSerializ
 export type {
   UDIPlugin,
   UDIPluginCohort,
+  UDIPluginFilter,
+  UDIPluginFilterValue,
   UDIPluginProps,
   UDIPluginQuery,
   UDIPluginTool,

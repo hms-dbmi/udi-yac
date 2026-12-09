@@ -212,13 +212,13 @@ export interface UDIChatConfig {
    * clear or remove it there. Entries are matched by `id` and applied again
    * only when that entry changes, so re-rendering with the same array never
    * undoes the user's edits; dropping an entry deletes its filter. Entries
-   * whose `origin` is `'chat'` or `'chart'` are ignored, so feeding
+   * whose `origin` is `'chat'`, `'chart'` or `'plugin'` are ignored, so feeding
    * {@link UDIChatConfig.onFiltersChange}'s output straight back is safe.
    */
   filters?: UDIFilter[];
   /**
-   * Called with every filter in place whenever one changes — chat, chart and
-   * host filters alike, each tagged with its `origin`. A filter with no values
+   * Called with every filter in place whenever one changes — chat, chart,
+   * plugin and host filters alike, each tagged with its `origin`. A filter with no values
    * (`[]`) is cleared: still shown, filtering nothing. Removed filters are
    * left out.
    */

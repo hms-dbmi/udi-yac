@@ -264,10 +264,10 @@ const [filters, setFilters] = useState<UDIFilter[]>([
   entry is applied again only when that entry changes, so re-rendering with the same array never
   undoes the user's edits. Dropping an entry deletes its filter. Filters are applied once the data
   package has loaded, and survive a conversation reset.
-- **`onFiltersChange`** receives every filter in place — chat, chart and host filters, each tagged
-  with its `origin` (`'chat' | 'chart' | 'host'`). A filter whose values are empty (`[]`) has been
+- **`onFiltersChange`** receives every filter in place — chat, chart, plugin and host filters, each tagged
+  with its `origin` (`'chat' | 'chart' | 'plugin' | 'host'`). A filter whose values are empty (`[]`) has been
   cleared: its chip stays, reading "All", and it drops nothing. Removed filters are left out.
-  Entries whose `origin` is `'chat'` or `'chart'` are ignored when passed back in `filters`, so the
+  Entries whose `origin` is `'chat'`, `'chart'` or `'plugin'` are ignored when passed back in `filters`, so the
   callback's output can be fed straight back.
 
 A `point` filter's `selection` maps each field to the values to keep; an `interval` filter's maps
@@ -331,6 +331,11 @@ a new tab, when the agent opens one in the same reply). A plugin component (`UDI
   per table (the agent grants up to the backend's `maxRowCap`) and rejects when a table has more,
   rather than return part of it; a table the package lacks rejects with a `MissingTableError`.
 - **`palette`**: the chat's colors.
+- **`filters`**: the tab's column filters, one entry per filtered column (`{entity, field, values}`
+  or `{entity, field, range}`), whoever set them, so the view's controls can follow the tab.
+- **`onFilter(entity, field, keep)`**: set the tab's filter on a column, as a chart click does: it
+  filters every chart, shows as a chip and a chat card, and narrows `cohorts`, the view's own
+  included. Its origin is `plugin`; `null` removes it.
 
 Rules for a plugin package: render only scoped CSS (no resets, nothing on `:root`); take `react`
 as a peer dependency; import `udi-yac` for types only; and never import `udi-toolkit` at runtime,

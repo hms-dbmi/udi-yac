@@ -53,6 +53,12 @@ def test_normalize_drops_unusable_entries_and_defaults_origin():
     assert normalize_filters(None) == []
 
 
+def test_a_plugin_view_filter_keeps_its_origin():
+    entry = {**BRUSH, "origin": "plugin"}
+    assert normalize_filters([entry]) == [entry]
+    assert "set in a plugin view, editable" in describe_filters([entry])
+
+
 def test_describe_states_ids_origins_values_and_scope():
     text = describe_filters(
         [{**GROUP3, "scope": {"entity": "Patient", "match": "any"}}, BRUSH]

@@ -3,7 +3,14 @@ import { createDataPackageStore } from '@/features/data-package';
 import type { DataPackage } from '@/types/dataPackage';
 import { createDashboardStore } from '../stores/dashboardStore';
 import { createDataFiltersStore } from '../stores/dataFiltersStore';
-import { PLUGIN_ROW_CAP, pluginQuery, readSplitBy, resolveCohorts } from './pluginCohorts';
+import {
+  PLUGIN_ROW_CAP,
+  applyPluginFilter,
+  pluginFilters,
+  pluginQuery,
+  readSplitBy,
+  resolveCohorts,
+} from './pluginCohorts';
 
 const queryData = vi.hoisted(() => vi.fn());
 vi.mock('udi-toolkit/react', async (importOriginal) => ({
@@ -128,5 +135,36 @@ describe('pluginQuery', () => {
       pluginQuery(stores(), '', 'Patient', none, { source: 'Patient' }),
     ).resolves.toEqual([]);
     expect(queryData).not.toHaveBeenCalled();
+  });
+});
+
+describe('applyPluginFilter', () => {
+  it('sets a column filter the plugin reads back, and removes it', () => {
+    const s = stores();
+    applyPluginFilter(s, 'demographics', 'gender', { values: ['Female'] }, 4);
+    const df = s.dataFilters.getState();
+    expect(df.dataSelections['col:Demographics.gender']).toEqual({
+      dataSourceKey: 'Demographics',
+      type: 'point',
+      selection: { gender: ['Female'] },
+    });
+    expect(df.filterOrigins['col:Demographics.gender']).toBe('plugin');
+    expect(df.brushAnchors['col:Demographics.gender']).toBe(4);
+    expect(pluginFilters(s)).toEqual([
+      { entity: 'Demographics', field: 'gender', values: ['Female'] },
+    ]);
+
+    applyPluginFilter(s, 'Demographics', 'gender', null, 5);
+    expect(pluginFilters(s)).toEqual([]);
+  });
+
+  it('ignores a column the package lacks', () => {
+    const s = stores();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    applyPluginFilter(s, 'Demographics', 'shoe_size', { values: ['9'] }, 0);
+    applyPluginFilter(s, 'Shoes', 'size', { values: ['9'] }, 0);
+    expect(s.dataFilters.getState().dataSelections).toEqual({});
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
   });
 });

@@ -1,6 +1,7 @@
 import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { usePalette } from 'udi-toolkit/react';
 import {
+  useConversationStore,
   useDashboardStore,
   useDataFilters,
   useDataFiltersStore,
@@ -10,9 +11,15 @@ import {
   useTabScope,
 } from '@/app/UDIChatContext';
 import { Button } from '@/components/ui/button';
-import type { UDIPluginCohort, UDIPluginQuery } from '@/types/plugins';
+import type { UDIPluginCohort, UDIPluginFilterValue, UDIPluginQuery } from '@/types/plugins';
 import type { PluginCard } from '../stores/dashboardStore';
-import { pluginQuery, readSplitBy, resolveCohorts } from '../utils/pluginCohorts';
+import {
+  applyPluginFilter,
+  pluginFilters,
+  pluginQuery,
+  readSplitBy,
+  resolveCohorts,
+} from '../utils/pluginCohorts';
 
 /**
  * A plugin's component, given what the agent asked for, the tab's cohorts and
@@ -24,10 +31,13 @@ export function PluginView({ card }: { card: PluginCard }) {
   const dashboardStore = useDashboardStore();
   const dataFiltersStore = useDataFiltersStore();
   const dataPackageStore = useDataPackageStore();
+  const conversationStore = useConversationStore();
   const loadingPhase = useDataPackage((s) => s.loadingPhase);
   // Change triggers: the cohort query reads the filters out of the stores.
   const dataSelections = useDataFilters((s) => s.dataSelections);
   const filterScopes = useDataFilters((s) => s.filterScopes);
+  const filterOrigins = useDataFilters((s) => s.filterOrigins);
+  const removedFilters = useDataFilters((s) => s.removedFilters);
   const palette = usePalette() ?? {};
   const [cohorts, setCohorts] = useState<UDIPluginCohort[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -90,6 +100,28 @@ export function PluginView({ card }: { card: PluginCard }) {
         : Promise.resolve([]),
     [dashboardStore, dataFiltersStore, dataPackageStore, scope, subject, cohorts],
   );
+  const filters = useMemo(
+    () =>
+      pluginFilters({
+        dashboard: dashboardStore,
+        dataFilters: dataFiltersStore,
+        dataPackage: dataPackageStore,
+      }),
+    // The store values are the change triggers; the stores are read inside.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dataSelections, filterScopes, filterOrigins, removedFilters, loadingPhase],
+  );
+  const onFilter = useCallback(
+    (entity: string, field: string, keep: UDIPluginFilterValue | null) =>
+      applyPluginFilter(
+        { dashboard: dashboardStore, dataFilters: dataFiltersStore, dataPackage: dataPackageStore },
+        entity,
+        field,
+        keep,
+        conversationStore.getState().messages.length,
+      ),
+    [dashboardStore, dataFiltersStore, dataPackageStore, conversationStore],
+  );
   const args = useMemo(() => {
     const rest = { ...card.args };
     delete rest.split_by;
@@ -104,7 +136,15 @@ export function PluginView({ card }: { card: PluginCard }) {
   const View = plugin.Component;
   return (
     <PluginErrorBoundary label={plugin.label}>
-      <View tool={card.tool} args={args} cohorts={cohorts} query={query} palette={palette} />
+      <View
+        tool={card.tool}
+        args={args}
+        cohorts={cohorts}
+        query={query}
+        palette={palette}
+        filters={filters}
+        onFilter={onFilter}
+      />
     </PluginErrorBoundary>
   );
 }

@@ -36,9 +36,9 @@ function isAdmissible(status: ValidStatus): boolean {
   return status.isValid !== 'no';
 }
 
-/** Where a filter came from: a FilterData tool call, a chart brush/click, or
- *  the embedding page's `filters` prop. */
-export type FilterOrigin = 'chat' | 'chart' | 'host';
+/** Where a filter came from: a FilterData tool call, a chart brush/click, a
+ *  plugin view's `onFilter`, or the embedding page's `filters` prop. */
+export type FilterOrigin = 'chat' | 'chart' | 'plugin' | 'host';
 
 /**
  * How the `filters` prop meets the column filters. `separate` (the default)
@@ -125,7 +125,7 @@ export interface ExportedFilterState {
   scopes: Record<string, FilterScope>;
   removed: string[];
   /** Who last set each filter. One missing here (as in older exports) is chat's. */
-  origins: Record<string, 'chat' | 'chart'>;
+  origins: Record<string, 'chat' | 'chart' | 'plugin'>;
   /** Where each chart-made filter sits in the chat (`brushAnchors`). */
   anchors: Record<string, number>;
   /** What the agent last set each column to (`agentSelections`). Absent in
@@ -201,7 +201,8 @@ export interface DataFiltersState {
    * fields that chart selects on). A field with a value replaces its column's
    * filter, keeping its scope; a field without one clears it — a chart-made
    * filter goes, a chat one stays in place with nothing picked. `messageCount`
-   * anchors each filter the chart creates (see `brushAnchors`).
+   * anchors each filter the chart creates (see `brushAnchors`). A plugin
+   * view's `onFilter` writes through here too, as origin `plugin`.
    */
   applyChartSelection: (
     entity: string,
@@ -211,6 +212,7 @@ export interface DataFiltersState {
     /** The package's link groups: a field in one is kept on its group's
      *  canonical column, translated (see `canonicalFilter`). */
     links?: LinkGroup[],
+    origin?: 'chart' | 'plugin',
   ) => void;
   /** Make a filter all-inclusive while keeping it in place. */
   clearFilter: (id: string) => void;
@@ -559,7 +561,7 @@ export function createDataFiltersStore() {
         removed: Object.keys(removedFilters).filter(ownColumn),
         origins: Object.fromEntries(Object.entries(filterOrigins).filter(isColumn)) as Record<
           string,
-          'chat' | 'chart'
+          'chat' | 'chart' | 'plugin'
         >,
         anchors: Object.fromEntries(Object.entries(get().brushAnchors).filter(isColumn)),
         agent: Object.fromEntries(Object.entries(get().agentSelections).filter(isColumn)),
@@ -582,7 +584,7 @@ export function createDataFiltersStore() {
       }
       const byColumn = <T>(entries: Record<string, T>) =>
         Object.fromEntries(Object.entries(entries).map(([k, v]) => [rekey[k] ?? k, v]));
-      const origins: Record<string, 'chat' | 'chart'> = {};
+      const origins: Record<string, 'chat' | 'chart' | 'plugin'> = {};
       for (const key of Object.values(rekey)) origins[key] = 'chat';
       Object.assign(origins, byColumn(exported.origins));
       set((s) => ({
@@ -607,7 +609,14 @@ export function createDataFiltersStore() {
         return { filterScopes };
       }),
 
-    applyChartSelection: (entity, fields, selection, messageCount, links = []) => {
+    applyChartSelection: (
+      entity,
+      fields,
+      selection,
+      messageCount,
+      links = [],
+      origin = 'chart',
+    ) => {
       const state = get();
       const { next, origins, removed, anchors, drop, commit } = draftFilters(state);
       let changed = false;
@@ -630,7 +639,7 @@ export function createDataFiltersStore() {
           const written = columnSelection(canon.entity, selection.type, canon.field, canon.values);
           if (JSON.stringify(current) === JSON.stringify(written)) continue;
           next[id] = written;
-          origins[id] = 'chart';
+          origins[id] = origin;
           delete removed[id];
           if (!current && messageCount != null) anchors[id] = messageCount;
           changed = true;
@@ -696,8 +705,8 @@ export function createDataFiltersStore() {
       };
       for (const f of filters) {
         // A host echoing `onFiltersChange` straight back would otherwise copy
-        // every chat and chart filter in as a host filter.
-        if (f.origin === 'chat' || f.origin === 'chart') continue;
+        // every chat, chart and plugin filter in as a host filter.
+        if (f.origin === 'chat' || f.origin === 'chart' || f.origin === 'plugin') continue;
         const key = HOST_FILTER_PREFIX + f.id;
         seen.add(key);
         const selection: DataSelection = {
