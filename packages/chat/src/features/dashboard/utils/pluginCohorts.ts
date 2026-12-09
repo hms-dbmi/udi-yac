@@ -3,9 +3,16 @@ import { queryData } from 'udi-toolkit/react';
 import type { DataTransformation } from 'udi-toolkit';
 import { joinDataPath, type DataPackageState } from '@/features/data-package';
 import type { Row } from '@/types/dataPackage';
-import type { UDIPluginCohort, UDIPluginQuery } from '@/types/plugins';
+import type {
+  UDIPluginCohort,
+  UDIPluginFilter,
+  UDIPluginFilterValue,
+  UDIPluginQuery,
+} from '@/types/plugins';
 import type { DashboardState } from '../stores/dashboardStore';
 import type { DataFiltersState } from '../stores/dataFiltersStore';
+import { selectFilters } from '../hooks/useFilterChips';
+import { agentFilterState } from './agentFilterState';
 import { withLinkedSelections } from './linkedSelections';
 import { parseGrouping, MAX_GROUPS } from './grouping';
 import { splitCohorts } from './splitCohorts';
@@ -231,4 +238,67 @@ async function splitByColumn(
     );
   }
   return cohorts;
+}
+
+/**
+ * The tab's filters as a plugin reads them: what the agent is told, one entry
+ * per filtered column, all-inclusive ones left out.
+ */
+export function pluginFilters(stores: TabStores): UDIPluginFilter[] {
+  const dp = stores.dataPackage.getState();
+  const df = stores.dataFilters.getState();
+  const entries = agentFilterState(
+    selectFilters(df.dataSelections, df.filterOrigins, df.removedFilters, {
+      isValidIntervalFilter: dp.isValidIntervalFilter,
+      isValidPointFilter: dp.isValidPointFilter,
+    }),
+    df.filterScopes,
+    [],
+    dp.dimensionLinks,
+  );
+  return entries.flatMap(({ entity, field, pointValues, intervalRange }): UDIPluginFilter[] => {
+    if (pointValues?.length) return [{ entity, field, values: pointValues }];
+    if (intervalRange) return [{ entity, field, range: [intervalRange.min, intervalRange.max] }];
+    return [];
+  });
+}
+
+/**
+ * A plugin's `onFilter`: the column's filter set (or, with `null`, removed)
+ * as a chart click sets it, with origin `plugin`, anchored in the chat at
+ * `messageCount`. A column the package lacks is ignored.
+ */
+export function applyPluginFilter(
+  stores: TabStores,
+  entity: string,
+  field: string,
+  keep: UDIPluginFilterValue | null,
+  messageCount: number,
+): void {
+  let table: ReturnType<typeof sourceOf>;
+  try {
+    table = sourceOf(stores.dataPackage, entity);
+  } catch {
+    console.warn(`UDIChat: a plugin filtered "${entity}", which this data package lacks.`);
+    return;
+  }
+  if (!table.resource.schema.fields.some((f) => f.name === field)) {
+    console.warn(`UDIChat: a plugin filtered "${table.name}.${field}", which has no such column.`);
+    return;
+  }
+  const selection = keep
+    ? 'values' in keep
+      ? { dataSourceKey: table.name, type: 'point' as const, selection: { [field]: keep.values } }
+      : { dataSourceKey: table.name, type: 'interval' as const, selection: { [field]: keep.range } }
+    : null;
+  stores.dataFilters
+    .getState()
+    .applyChartSelection(
+      table.name,
+      [field],
+      selection,
+      messageCount,
+      stores.dataPackage.getState().dimensionLinks,
+      'plugin',
+    );
 }

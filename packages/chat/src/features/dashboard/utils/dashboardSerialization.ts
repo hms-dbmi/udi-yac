@@ -254,7 +254,7 @@ function parseFilterState(raw: unknown): ExportedFilterState | undefined {
   const removed = isStringArray(raw.removed) ? raw.removed : [];
   const origins: ExportedFilterState['origins'] = {};
   for (const [id, origin] of Object.entries(isObject(raw.origins) ? raw.origins : {})) {
-    if (origin === 'chat' || origin === 'chart') origins[id] = origin;
+    if (origin === 'chat' || origin === 'chart' || origin === 'plugin') origins[id] = origin;
   }
   const anchors: ExportedFilterState['anchors'] = {};
   for (const [id, at] of Object.entries(isObject(raw.anchors) ? raw.anchors : {})) {

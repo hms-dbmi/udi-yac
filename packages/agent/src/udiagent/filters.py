@@ -32,6 +32,7 @@ SCOPE_MATCHES = ("any", "all", "none")
 _ORIGIN_LABELS = {
     "chat": "set in chat",
     "chart": "set on a chart",
+    "plugin": "set in a plugin view",
     "host": "set by the host page",
 }
 

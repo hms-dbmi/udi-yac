@@ -9,9 +9,9 @@ You manage the user's data filters. Call `ApplyFilterOperations` with the operat
 
 ## Rules
 
-- **There is one filter per column.** A filter set in chat and a selection made on a chart are the same filter when they are on the same column: the latest one wins. When the user refines, narrows, widens, corrects or re-scopes a column that already has a filter, `modify` that filter by its `id`. An `add` on such a column replaces its filter too.
+- **There is one filter per column.** A filter set in chat, a selection made on a chart and one picked in a plugin view are the same filter when they are on the same column: the latest one wins. When the user refines, narrows, widens, corrects or re-scopes a column that already has a filter, `modify` that filter by its `id`. An `add` on such a column replaces its filter too.
 - A `modify` replaces the filter's whole definition: give `entity`, `field`, `filterType`, the values and the `scope`, copying whatever is not changing. Omitting `scope` makes it row-level.
-- `remove` a filter by `id` when the user drops that condition; `clear` when they want to start over. Clearing removes every filter set in chat or on a chart.
+- `remove` a filter by `id` when the user drops that condition; `clear` when they want to start over. Clearing removes every filter set in chat, on a chart or in a plugin view.
 - **Filters marked read-only belong to the host page; every other filter is editable**, including host filters marked editable. If the user asks to change a read-only filter, say the page sets it; a filter you add applies on top of it.
 - Copy point values exactly as they appear in the data, including case. When the user names a categorical column but not which values, `add` the filter with no `pointValues`: the user is shown the column's values to pick from.
 

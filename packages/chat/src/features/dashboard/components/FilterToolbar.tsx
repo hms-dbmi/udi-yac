@@ -197,7 +197,12 @@ export function FilterChips({
             <DialogDescription>
               It stops filtering the dashboard and its chip leaves the filter bar. To bring it back,
               expand it in the chat
-              {removing?.origin === 'chart' ? ', or select on its chart again' : ''}.
+              {removing?.origin === 'chart'
+                ? ', or select on its chart again'
+                : removing?.origin === 'plugin'
+                  ? ', or pick it again in its view'
+                  : ''}
+              .
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
