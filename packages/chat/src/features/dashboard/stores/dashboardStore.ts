@@ -248,6 +248,13 @@ export interface DashboardState {
     dataPackageStore: StoreApi<DataPackageState>,
     /** Every entity the spec reads; defaults to just `currentSourceName`. */
     specSourceNames?: string[],
+    /**
+     * Treat every filter as scoped to this subject entity (`match: 'any'`,
+     * or the filter's own match when it is already scoped to it), so the
+     * tables keep every row of each subject a filter admits. A plugin's
+     * `query` reads whole timelines this way.
+     */
+    liftTo?: string,
   ) => object[];
   getFilterIds: (
     dataFiltersStore: StoreApi<DataFiltersState>,
@@ -850,6 +857,7 @@ export function createDashboardStore() {
       dataFiltersStore,
       dataPackageStore,
       specSourceNames = [currentSourceName],
+      liftTo,
     ) => {
       const dpState = dataPackageStore.getState();
       const dfState = dataFiltersStore.getState();
@@ -884,7 +892,11 @@ export function createDashboardStore() {
         // A subject-scoped filter reaches every table through the subject's
         // key, its own table included, so that table keeps every row of a
         // matching subject. A table with no key to the subject is left alone.
-        const scope = dfState.filterScopes[id];
+        const ownScope = dfState.filterScopes[id];
+        const scope =
+          liftTo && ownScope?.entity !== liftTo
+            ? { entity: liftTo, match: 'any' as const }
+            : ownScope;
         if (scope) {
           return uniqueTargets.flatMap((target): object[] => {
             const er = dpState.getSubjectRelationship(originSourceName, target, scope.entity);

@@ -32,37 +32,93 @@ export interface TabStores {
   dataPackage: StoreApi<DataPackageState>;
 }
 
-/** A data package resource as a toolkit source, by entity name. */
+/** How table names compare: case and `_` versus space don't matter. */
+const tableKey = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[\s_]+/g, ' ')
+    .trim();
+
+/**
+ * A data package resource as a toolkit source, by entity name: the exact name,
+ * else the one that differs only in case or `_` versus space (`medical_therapy`
+ * is `Medical Therapy`), so a plugin's table names fit several packages.
+ */
 function sourceOf(dataPackage: StoreApi<DataPackageState>, name: string) {
   const pkg = dataPackage.getState().dataPackage;
-  const resource = pkg?.resources.find((r) => r.name === name);
-  if (!pkg || !resource) throw new Error(`No table "${name}" in this data package.`);
-  return { name, source: joinDataPath(pkg['udi:path'], resource.path), resource };
+  const resource =
+    pkg?.resources.find((r) => r.name === name) ??
+    pkg?.resources.find((r) => tableKey(r.name) === tableKey(name));
+  if (!pkg || !resource) {
+    const error = new Error(`No table "${name}" in this data package.`);
+    // Documented on `UDIPluginProps.query`: a plugin may treat it as optional.
+    error.name = 'MissingTableError';
+    throw error;
+  }
+  return {
+    name: resource.name,
+    source: joinDataPath(pkg['udi:path'], resource.path),
+    resource,
+  };
 }
 
 /**
- * A plugin's `query`: rows from the loaded tables, without the tab's filters.
- * In the default scope, since it reads no selections: one cached result
- * serves every tab, whatever their filters.
+ * The cap a plugin's query asks a remote package for (it grants up to its
+ * `maxRowCap`, 50,000 unless configured).
  */
-// ponytail: row-level, so in remote mode it hits the 5000-row cap; push the
-// cohort's keys down as a filter when plugins run against a remote package
+export const PLUGIN_ROW_CAP = 50_000;
+
+/**
+ * A plugin's `query`: every row of each subject the tab's filters keep. The
+ * filters are lifted to the subject, so a row-level filter such as
+ * "progression events" keeps those patients' other rows: a timeline needs
+ * them all. In a remote package it asks for `PLUGIN_ROW_CAP` rows, and fails
+ * rather than return part of a table.
+ */
+// ponytail: one package; a filter on a table with no key to the subject (a
+// cube) doesn't narrow the rows. Bridging cube and row-level contexts is
+// future work.
 export async function pluginQuery(
-  dataPackage: StoreApi<DataPackageState>,
+  stores: TabStores,
+  scope: string,
+  subject: string,
+  cohorts: UDIPluginCohort[],
   spec: UDIPluginQuery,
 ): Promise<Row[]> {
-  const names = Array.isArray(spec.source) ? spec.source : [spec.source];
+  // Nobody passes the filters. Checked here, as a filter that admits no one
+  // can't be told from no filter further down.
+  if (cohorts.every((c) => c.keys.length === 0)) return [];
+  const tables = (Array.isArray(spec.source) ? spec.source : [spec.source]).map((n) =>
+    sourceOf(stores.dataPackage, n),
+  );
+  const names = tables.map((t) => t.name);
+  const dashboard = stores.dashboard.getState();
+  const dataFilters = stores.dataFilters.getState();
+  const filters = dashboard.getNamedFilters(
+    dashboard.getFilterIds(stores.dataFilters, stores.dataPackage),
+    names[0],
+    stores.dataFilters,
+    stores.dataPackage,
+    names,
+    sourceOf(stores.dataPackage, subject).name,
+  ) as DataTransformation[];
   const result = await queryData(
     {
-      source: names.map((n) => {
-        const { name, source } = sourceOf(dataPackage, n);
-        return { name, source };
-      }),
-      transformation: spec.transformation,
+      source: tables.map(({ name, source }) => ({ name, source })),
+      transformation: [...filters, ...(spec.transformation ?? [])],
     },
-    undefined,
-    { displayDataOnly: true },
+    withLinkedSelections(
+      dataFilters.dataSelections,
+      stores.dataPackage.getState().dimensionLinks,
+      dataFilters.filterScopes,
+    ),
+    { displayDataOnly: true, scope, rowCap: PLUGIN_ROW_CAP },
   );
+  if (result?.truncated) {
+    throw new Error(
+      `"${names.join('", "')}" has more rows for these subjects than the server returns at once (${result.truncated.cap}).`,
+    );
+  }
   return (result?.displayData as Row[] | undefined) ?? [];
 }
 
@@ -122,15 +178,15 @@ export async function resolveCohorts(
   subject: string,
   splitBy: SplitBy | null = null,
 ): Promise<UDIPluginCohort[]> {
-  const { resource } = sourceOf(stores.dataPackage, subject);
+  const { name, resource } = sourceOf(stores.dataPackage, subject);
   const key = resource.schema.primaryKey?.[0];
-  if (!key) throw new Error(`Table "${subject}" needs a primary key to list its subjects.`);
-  const keys = ((await filteredKeys(stores, scope, subject, [key])) ?? [])
+  if (!key) throw new Error(`Table "${name}" needs a primary key to list its subjects.`);
+  const keys = ((await filteredKeys(stores, scope, name, [key])) ?? [])
     .map((row) => row[key])
     .filter((v) => v != null)
     .map(String);
-  if (!splitBy) return [{ id: 'all', label: 'All', entity: subject, keys }];
-  return splitByColumn(stores, subject, key, new Set(keys), splitBy);
+  if (!splitBy) return [{ id: 'all', label: 'All', entity: name, keys }];
+  return splitByColumn(stores, name, key, new Set(keys), splitBy);
 }
 
 /**
@@ -146,12 +202,12 @@ async function splitByColumn(
 ): Promise<UDIPluginCohort[]> {
   // On the subject's own table the key is its primary key; elsewhere the
   // column that points at the subject.
-  const link =
-    splitBy.entity === subject
-      ? { originKey: subjectKey }
-      : stores.dataPackage.getState().getSubjectRelationship(splitBy.entity, subject, subject);
-  if (!link) throw new Error(`"${splitBy.entity}" is not linked to "${subject}".`);
   const { name, source } = sourceOf(stores.dataPackage, splitBy.entity);
+  const link =
+    name === subject
+      ? { originKey: subjectKey }
+      : stores.dataPackage.getState().getSubjectRelationship(name, subject, subject);
+  if (!link) throw new Error(`"${name}" is not linked to "${subject}".`);
   const result = await queryData(
     {
       source: { name, source },

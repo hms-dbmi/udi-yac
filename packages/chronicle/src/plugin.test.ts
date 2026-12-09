@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ANCHORS } from './story/multi';
-import { CHRONICLE_TOOL, chroniclePlugin } from './plugin';
+import { CHRONICLE_TOOL, chroniclePlugin, readTables } from './plugin';
 
 describe('chroniclePlugin', () => {
   it('is a view of patients', () => {
@@ -18,5 +18,28 @@ describe('chroniclePlugin', () => {
     expect(schema).not.toContain('split_by');
     expect(schema).not.toMatch(/"pattern"|"\$id"|"\$ref"/);
     expect(CHRONICLE_TOOL.parameters.properties.anchor.enum).toEqual(ANCHORS.map((a) => a.id));
+  });
+});
+
+describe('readTables', () => {
+  const missing = () => {
+    const error = new Error('No table');
+    error.name = 'MissingTableError';
+    return Promise.reject(error);
+  };
+
+  it('reports a table the package lacks as missing', async () => {
+    const bundle = await readTables(({ source }) =>
+      source === 'Radiation' ? missing() : Promise.resolve([]),
+    );
+    expect(bundle.health.missingTables).toEqual(['pcx_30_radiation_level_deid.csv']);
+  });
+
+  it('fails on anything else, rather than draw timelines without those rows', async () => {
+    await expect(
+      readTables(({ source }) =>
+        source === 'Event' ? Promise.reject(new Error('too many rows')) : Promise.resolve([]),
+      ),
+    ).rejects.toThrow('too many rows');
   });
 });

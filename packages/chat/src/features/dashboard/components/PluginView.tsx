@@ -71,9 +71,24 @@ export function PluginView({ card }: { card: PluginCard }) {
     dataPackageStore,
   ]);
 
+  // A new `query` whenever the cohorts change, so a plugin that reads its
+  // tables in an effect on `query` reads them again for the new subjects.
   const query = useCallback(
-    (spec: UDIPluginQuery) => pluginQuery(dataPackageStore, spec),
-    [dataPackageStore],
+    (spec: UDIPluginQuery) =>
+      subject
+        ? pluginQuery(
+            {
+              dashboard: dashboardStore,
+              dataFilters: dataFiltersStore,
+              dataPackage: dataPackageStore,
+            },
+            scope,
+            subject,
+            cohorts ?? [],
+            spec,
+          )
+        : Promise.resolve([]),
+    [dashboardStore, dataFiltersStore, dataPackageStore, scope, subject, cohorts],
   );
   const args = useMemo(() => {
     const rest = { ...card.args };
