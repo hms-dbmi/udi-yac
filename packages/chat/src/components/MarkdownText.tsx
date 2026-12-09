@@ -86,7 +86,9 @@ export function MarkdownText({ children, className, dataValueHref }: MarkdownTex
     [dataValueHref],
   );
   return (
-    <div className={cn('udi:max-w-none udi:text-sm', className)}>
+    // No margin above the first block or below the last: the bubble's own
+    // padding spaces them.
+    <div className={cn('udi:max-w-none udi:text-sm udi:*:first:mt-0 udi:*:last:mb-0', className)}>
       {/* No images: the browser would fetch one unasked, so a reply steered by
           text in the data, or an imported session, could send data to any host
           in its URL. */}

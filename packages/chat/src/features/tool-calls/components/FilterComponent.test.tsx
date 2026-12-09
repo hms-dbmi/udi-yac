@@ -220,19 +220,24 @@ describe('FilterComponent — filters the data can satisfy', () => {
   });
 });
 
-describe('FilterComponent — collapsing is removing', () => {
-  it('collapses when the filter is removed, and expanding restores it cleared', () => {
+describe('FilterComponent — remove and restore', () => {
+  it('folds without removing; Remove filter removes it, and Restore brings it back cleared', () => {
     renderFilter(filterMessage('datasets', 'assay_type', ['CODEX']));
-    const header = screen.getByRole('button', { name: /Filter: Assay Type/ });
+    const header = screen.getByRole('button', { name: 'Filter: Assay Type' });
     expect(header).toHaveAttribute('aria-expanded', 'true');
 
+    // The header only folds the controls away.
     fireEvent.click(header);
     expect(header).toHaveAttribute('aria-expanded', 'false');
+    expect(filters.getState().removedFilters['col:datasets.assay_type']).toBeUndefined();
+    fireEvent.click(header);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter' }));
     expect(screen.queryByRole('checkbox', { name: 'CODEX' })).toBeNull();
     expect(filters.getState().removedFilters['col:datasets.assay_type']).toBe(true);
+    expect(screen.getByText('Removed')).toBeTruthy();
 
-    fireEvent.click(header);
-    expect(header).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
     expect(screen.getByRole('checkbox', { name: 'CODEX' })).not.toBeChecked();
     expect(filters.getState().removedFilters['col:datasets.assay_type']).toBeUndefined();
   });

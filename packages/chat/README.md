@@ -476,7 +476,7 @@ See [`src/data/hubmapRemote.ts`](src/data/hubmapRemote.ts) for the canonical inl
 - **Field tweaking**: swap x/y/color encodings via dropdowns
 - **Spec inspector**: view/copy JSON spec, open in UDI Grammar Editor (lz-string compressed URL)
 - **Hover highlighting** across chat messages and dashboard cards
-- **Memory bank**: restore recently closed visualizations
+- **Memory bank**: restore recently closed visualizations, also from the chart's struck-through chat card
 
 ### Data Filtering
 
@@ -484,7 +484,8 @@ See [`src/data/hubmapRemote.ts`](src/data/hubmapRemote.ts) for the canonical inl
 - **Point filters**: checkbox selection for categorical fields
 - **Filters bar**: a chip per filter; each opens a popover with that filter's controls, **Clear
   all** (keep the filter, filter nothing — the chip reads "All") and **Remove filter** (drop the
-  chip and collapse the filter's chat item; expanding that item brings it back cleared). **Clear
+  chip and strike through the filter's chat card, whose **Restore** brings it back cleared; the
+  chat card has the same Remove filter). **Clear
   All** clears every filter. A chip is amber, with the agent's value struck through, once the
   user changes a filter the agent set; hovering a filter's chat item outlines its chip with a ↔
   badge.
@@ -789,7 +790,7 @@ src/
         DashboardCard.tsx           # Single pinned viz (chart, toolbar, tweak, spec)
         DataCounts.tsx              # Per-entity row counts (total + filtered)
         FilterToolbar.tsx           # Filter chips, each a popover of its controls
-        FilterControls.tsx          # Filter widget by type + collapsible chat item
+        FilterControls.tsx          # Filter widget by type + its chat card
         IntervalFilterComponent.tsx # Range slider
         PointFilterComponent.tsx    # Checkbox list
         VizTweakComponent.tsx       # Field encoding swap dropdowns

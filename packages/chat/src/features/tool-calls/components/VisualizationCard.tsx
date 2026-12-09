@@ -1,14 +1,24 @@
 import { useMemo } from 'react';
+import { Crosshair, Presentation } from 'lucide-react';
 import { UDIVis, usePalette } from 'udi-toolkit/react';
 import type { UDIGrammar } from 'udi-toolkit/react';
-import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { ClosedMessageCard, MessageCard } from '@/components/MessageCard';
 import {
   VizTweakComponent,
   applyFieldLabels,
   buildVizTitle,
   useVizTitleLabels,
 } from '@/features/dashboard';
-import { useDashboard, useDataPackage, useMemoryBank } from '@/app/UDIChatContext';
+import {
+  useDashboard,
+  useDashboardStore,
+  useDataPackage,
+  useDataPackageStore,
+  useMemoryBank,
+  useMemoryBankStore,
+} from '@/app/UDIChatContext';
 import { VisualizationChangeNotice } from './VisualizationChangeNotice';
 
 interface VisualizationCardProps {
@@ -33,6 +43,9 @@ export function VisualizationCard({
   const palette = usePalette();
   const activeVisualizations = useDashboard((s) => s.activeVisualizations);
   const closedVisualizations = useMemoryBank((s) => s.closedVisualizations);
+  const dashboardStore = useDashboardStore();
+  const memoryBankStore = useMemoryBankStore();
+  const dataPackageStore = useDataPackageStore();
   const vizKey =
     messageIndex != null && toolCallIndex != null ? `${messageIndex}-${toolCallIndex}` : null;
 
@@ -50,62 +63,90 @@ export function VisualizationCard({
     return active?.spec ?? spec;
   }, [spec, messageIndex, toolCallIndex, activeVisualizations]);
 
+  const tweaks = messageIndex != null && toolCallIndex != null && (
+    <VizTweakComponent
+      spec={currentSpec}
+      messageIndex={messageIndex}
+      toolCallIndex={toolCallIndex}
+      layout="stacked"
+    />
+  );
+
   if (isClosed) {
     return (
-      <div className="udi:py-1">
-        <div className="udi:flex udi:items-center udi:gap-2">
-          <Badge variant="secondary" className="udi:text-xs">
-            Visualization closed (in the memory bank)
-          </Badge>
-          {title && (
-            <span className="udi:text-xs udi:text-muted-foreground udi:truncate">{title}</span>
-          )}
-        </div>
-      </div>
+      <ClosedMessageCard
+        icon={Presentation}
+        title={title || 'Visualization'}
+        note="Closed, in the memory bank"
+        action={
+          vizKey && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                dashboardStore
+                  .getState()
+                  .restoreFromMemoryBank(vizKey, memoryBankStore, dataPackageStore)
+              }
+            >
+              Restore
+            </Button>
+          )
+        }
+      />
     );
   }
 
   if (isActive) {
     return (
-      <div className="udi:py-1">
-        <div className="udi:flex udi:items-center udi:gap-2">
-          <Badge variant="secondary" className="udi:text-xs">
-            Visualization added:
-          </Badge>
-          {title && (
-            <span className="udi:text-xs udi:text-muted-foreground udi:truncate">{title}</span>
-          )}
-        </div>
-        {messageIndex != null && toolCallIndex != null && (
-          <div className="udi:mt-1">
-            <VizTweakComponent
-              spec={currentSpec}
-              messageIndex={messageIndex}
-              toolCallIndex={toolCallIndex}
+      <MessageCard
+        icon={Presentation}
+        kind="Visualization Added"
+        title={title}
+        action={
+          vizKey && (
+            <JumpToVizButton
+              onClick={() => dashboardStore.getState().requestJumpToVisualization(vizKey)}
             />
-          </div>
-        )}
+          )
+        }
+      >
+        {tweaks}
         {/* Below the field pickers: the notice reports the result of using them. */}
         {vizKey && <VisualizationChangeNotice vizKey={vizKey} originalSpec={spec} />}
-      </div>
+      </MessageCard>
     );
   }
 
   return (
-    <div className="udi:py-1">
-      {title && <p className="udi:text-xs udi:font-medium udi:mb-1">{title}</p>}
+    <MessageCard icon={Presentation} kind="Visualization Added" title={title}>
       <div className="udi:w-full udi:max-w-[300px]">
         <UDIVis spec={displaySpec} sourceResolver={sourceResolver} palette={palette} />
       </div>
-      {messageIndex != null && toolCallIndex != null && (
-        <div className="udi:mt-1">
-          <VizTweakComponent
-            spec={currentSpec}
-            messageIndex={messageIndex}
-            toolCallIndex={toolCallIndex}
+      {tweaks}
+    </MessageCard>
+  );
+}
+
+/** The chat-side twin of the dashboard card's "show message in chat" button,
+ *  shown while the card is hovered or the button focused. */
+function JumpToVizButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="udi:opacity-0 udi:transition-opacity udi:group-hover/card:opacity-100 udi:focus-visible:opacity-100"
+            aria-label="Show visualization in dashboard"
+            onClick={onClick}
           />
-        </div>
-      )}
-    </div>
+        }
+      >
+        <Crosshair />
+      </TooltipTrigger>
+      <TooltipContent>Show visualization in dashboard</TooltipContent>
+    </Tooltip>
   );
 }

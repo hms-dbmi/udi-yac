@@ -1,4 +1,4 @@
-import { useMemo, useCallback } from 'react';
+import { useCallback, useId, useMemo } from 'react';
 import {
   Select,
   SelectContent,
@@ -26,9 +26,20 @@ interface VizTweakComponentProps {
   spec: UDIGrammar;
   messageIndex: number;
   toolCallIndex: number;
+  /** `inline` (the dashboard card): compact pickers in a row, each naming its
+   *  field. `stacked` (the chat's chart card): the design's labelled inputs,
+   *  one per row at full width. */
+  layout?: 'inline' | 'stacked';
 }
 
-export function VizTweakComponent({ spec, messageIndex, toolCallIndex }: VizTweakComponentProps) {
+export function VizTweakComponent({
+  spec,
+  messageIndex,
+  toolCallIndex,
+  layout = 'inline',
+}: VizTweakComponentProps) {
+  const labelPrefix = useId();
+  const stacked = layout === 'stacked';
   const sourceFields = useDataPackage((s) => s.sourceFields);
   const cubeMeasureFields = useDataPackage((s) => s.cubeMeasureFields);
   const getFieldLabel = useDataPackage((s) => s.getFieldLabel);
@@ -151,8 +162,14 @@ export function VizTweakComponent({ spec, messageIndex, toolCallIndex }: VizTwea
 
   return (
     <div className="udi:flex udi:flex-col udi:gap-1">
-      <div className="udi:flex udi:items-center udi:gap-2 udi:flex-wrap">
-        {tweakableParams.map((param) =>
+      <div
+        className={
+          stacked
+            ? 'udi:flex udi:flex-col udi:gap-3'
+            : 'udi:flex udi:items-center udi:gap-2 udi:flex-wrap'
+        }
+      >
+        {tweakableParams.map((param, i) =>
           param.kind === 'grouping' ? (
             <StratifierGroupingControl
               key={param.param}
@@ -167,26 +184,47 @@ export function VizTweakComponent({ spec, messageIndex, toolCallIndex }: VizTwea
               }}
             />
           ) : (
-            <Select
+            <div
               key={param.kind === 'binding' ? param.param : param.encoding}
-              value={param.field}
-              // A re-bind replaces the whole spec, so a second concurrent edit
-              // would be applied to a chart that is about to be replaced.
-              disabled={pendingParam !== null}
-              onValueChange={(val) => handleFieldChange(param, val)}
+              className={stacked ? 'udi:flex udi:flex-col udi:gap-1' : 'udi:contents'}
             >
-              <SelectTrigger className="udi:h-7 udi:w-auto udi:min-w-[100px] udi:text-xs">
-                <span className="udi:text-muted-foreground udi:mr-1">{param.label}:</span>
-                <SelectValue>{optionLabel(param, param.field)}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {param.options.map((opt) => (
-                  <SelectItem key={opt} value={opt}>
-                    {optionLabel(param, opt)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              {stacked && (
+                <span
+                  id={`${labelPrefix}-${i}`}
+                  className="udi:text-xs udi:font-semibold udi:text-udi-text-secondary"
+                >
+                  {param.label}
+                </span>
+              )}
+              <Select
+                value={param.field}
+                // A re-bind replaces the whole spec, so a second concurrent edit
+                // would be applied to a chart that is about to be replaced.
+                disabled={pendingParam !== null}
+                onValueChange={(val) => handleFieldChange(param, val)}
+              >
+                <SelectTrigger
+                  aria-labelledby={stacked ? `${labelPrefix}-${i}` : undefined}
+                  className={
+                    stacked
+                      ? 'udi:h-8 udi:w-full udi:text-sm'
+                      : 'udi:h-7 udi:w-auto udi:min-w-[100px] udi:text-xs'
+                  }
+                >
+                  {!stacked && (
+                    <span className="udi:text-muted-foreground udi:mr-1">{param.label}:</span>
+                  )}
+                  <SelectValue>{optionLabel(param, param.field)}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {param.options.map((opt) => (
+                    <SelectItem key={opt} value={opt}>
+                      {optionLabel(param, opt)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           ),
         )}
       </div>

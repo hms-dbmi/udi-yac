@@ -37,7 +37,7 @@ The public site uses your own OpenAI key to answer questions. Until you add one,
 
 ## Ask a question
 
-Type in the box at the bottom of the chat and press **Enter** (**Shift+Enter** adds a new line). If you're not sure what to ask, the chat starts with suggestions under **"Try asking one of these:"**, and **Example prompts** in the ⋯ menu lists them again.
+Type in the box at the bottom of the chat and press **Enter** (**Shift+Enter** adds a new line). If you're not sure what to ask, the chat starts with suggestions under **"Try asking one of these:"**, and **Example prompts** in the ⋯ menu lists them again. **Something looking wrong? Send Feedback** under the box opens the issue report, where the app offers one.
 
 Questions that work well name what you want to see and how to split it:
 
