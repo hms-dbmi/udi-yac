@@ -29,3 +29,5 @@ packages/agent/*.duckdb
 .claude/worktrees/
 .claude/settings.local.json
 .claude/todo
+# Screenshots and logs written by the Playwright MCP server.
+.playwright-mcp/
