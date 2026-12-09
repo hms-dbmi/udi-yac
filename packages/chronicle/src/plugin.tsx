@@ -4,6 +4,7 @@ import { TABLES, parseRows, type PcxBundle } from './core';
 import { ANCHORS, type AnchorId } from './story/multi';
 import type { Endpoint } from './story/km';
 import type { ChronicleCohort } from './story/arms';
+import type { ColumnFilter, OnFilter } from './story/filters';
 
 /*
  * The udi-yac plugin. Typed structurally rather than imported from udi-yac, so
@@ -16,6 +17,7 @@ interface PluginCohort {
   label: string;
   entity: string;
   keys: string[];
+  filter?: ColumnFilter;
 }
 
 interface PluginProps {
@@ -24,6 +26,8 @@ interface PluginProps {
   cohorts: PluginCohort[];
   query: (spec: { source: string | string[] }) => Promise<Record<string, unknown>[]>;
   palette: { category?: unknown };
+  filters: ColumnFilter[];
+  onFilter: OnFilter;
 }
 
 const VIEWS: ChronicleView[] = ['single', 'multi', 'km'];
@@ -88,7 +92,7 @@ export function readTables(query: PluginProps['query']): Promise<PcxBundle> {
 }
 
 /** Reads the six PCX tables through the host, then renders Chronicle for its cohorts. */
-function ChroniclePluginView({ args, cohorts, query, palette }: PluginProps) {
+function ChroniclePluginView({ args, cohorts, query, palette, filters, onFilter }: PluginProps) {
   const [bundle, setBundle] = useState<PcxBundle | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -115,6 +119,7 @@ function ChroniclePluginView({ args, cohorts, query, palette }: PluginProps) {
         label: c.label,
         keys: c.keys,
         ...(colors[i] ? { color: colors[i] } : {}),
+        ...(c.filter ? { filter: c.filter } : {}),
       })),
     // Keyed by the colors' value: a palette object is often new each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -133,6 +138,8 @@ function ChroniclePluginView({ args, cohorts, query, palette }: PluginProps) {
       initialEndpoint={pick<Endpoint>(args.endpoint, ['os', 'efs'])}
       initialPatientId={typeof args.patient_id === 'string' ? args.patient_id : undefined}
       chrome={false}
+      filters={filters}
+      onFilter={onFilter}
     />
   );
 }

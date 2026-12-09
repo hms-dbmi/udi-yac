@@ -322,8 +322,9 @@ a new tab, when the agent opens one in the same reply). A plugin component (`UDI
 - **`args`**: the call's arguments.
 - **`cohorts`**: the subjects (`UDIPlugin.subject`, by primary key) the tab's filters keep, as one
   `all` cohort. For a tool declared with `split: true`, the agent may pass `split_by` (a column,
-  and optionally a grouping of its values), and each group becomes a cohort. Recomputed when the
-  filters change.
+  and optionally a grouping of its values), and each group becomes a cohort, with the `filter`
+  (`{entity, field, values}` or `{entity, field, range}`) that picks it, ready for `onFilter`.
+  Recomputed when the filters change.
 - **`query(spec)`**: every row of each subject the tab's filters keep, by entity name (matched
   ignoring case and `_` versus space). The filters are lifted to the subject, so a row-level filter
   such as "progression events" keeps those patients' other rows. A new function whenever `cohorts`

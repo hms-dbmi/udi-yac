@@ -39,6 +39,11 @@ export interface UDIPluginCohort {
   entity: string;
   /** Primary-key values of the subjects in this cohort, as strings. */
   keys: string[];
+  /**
+   * For a `split_by` cohort, the filter that selects its group (pass it to
+   * `onFilter` to narrow the tab to this cohort). Absent on `all`.
+   */
+  filter?: UDIPluginFilter;
 }
 
 /** A query a plugin runs against the loaded data, by entity name. */

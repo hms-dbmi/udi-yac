@@ -78,4 +78,39 @@ describe('splitCohorts', () => {
       ['Everyone else', ['a', 'd']],
     ]);
   });
+
+  it('gives each cohort the filter that selects its stratum', () => {
+    const column = { entity: 'Demographics', field: 'race' };
+    const grouped = splitCohorts(
+      [
+        { key: 'a', value: 'White' },
+        { key: 'b', value: 'Asian' },
+        { key: 'c', value: 'Black' }, // not kept, but Other still names it
+      ],
+      nominal('Other'),
+      new Set(['a', 'b']),
+      'Patient',
+      column,
+    );
+    expect(grouped.map((c) => c.filter)).toEqual([
+      { ...column, values: ['White'] },
+      { ...column, values: ['Asian', 'Black'] },
+    ]);
+
+    const age = { entity: 'Demographics', field: 'age' };
+    const ranges = splitCohorts(
+      [3, 4.5, 5, 9, 12].map((value, i) => ({ key: String(i), value })),
+      cuts,
+      new Set(['0', '1', '2', '3', '4']),
+      'Patient',
+      age,
+    );
+    // Closed ranges of what was seen: 5 belongs to 5–10, never to < 5.
+    expect(ranges.map((c) => [c.label, c.filter])).toEqual([
+      ['< 5', { ...age, range: [3, 4.5] }],
+      ['5–10', { ...age, range: [5, 9] }],
+      ['≥ 10', { ...age, range: [12, 12] }],
+    ]);
+    expect(splitCohorts(pairs, null, new Set(['a']), 'Patient')[0].filter).toBeUndefined();
+  });
 });

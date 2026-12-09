@@ -6,6 +6,7 @@ import { DAYS_PER_YEAR } from '../core';
 import { COURSE_STYLE } from '../story/courses';
 import { INK, INK_SOFT, MARKER, PD, RT, SURG, TX, base, diamond, triangle } from '../rough/pen';
 import { Legend } from './Legend';
+import { filteredValue, isFilteredTo, toggleFilter, type HostFilters } from '../story/filters';
 import {
   ANCHORS,
   METRICS,
@@ -52,6 +53,8 @@ interface Props {
   initialK?: number;
   /** clicking a patient id opens that patient (e.g. in the single-patient view) */
   onOpenPatient?: (id: string) => void;
+  /** the host's filters: the diagnosis and cohort pickers set them, and pins can */
+  hostFilters?: HostFilters;
 }
 
 const GUTTER = 232;
@@ -139,10 +142,37 @@ export function MultiPatient({
   initialRankBy,
   initialK,
   onOpenPatient,
+  hostFilters,
 }: Props) {
-  const [filter, setFilter] = useState<CohortFilter>(
+  const [localFilter, setLocalFilter] = useState<CohortFilter>(
     initialFilter ?? { diagnosis: 'all', dataCohort: 'all' },
   );
+  // With a host, a picker shows and sets the host's filter on its column; the
+  // cohort narrows with it, as every chart does.
+  const hostFilterList = hostFilters?.filters;
+  const diagnosisColumn = hostFilters?.columns.diagnosis ?? null;
+  const dataCohortColumn = hostFilters?.columns.dataCohort ?? null;
+  const filter = useMemo<CohortFilter>(
+    () => ({
+      diagnosis: diagnosisColumn
+        ? (filteredValue(hostFilterList ?? [], diagnosisColumn) ?? 'all')
+        : localFilter.diagnosis,
+      dataCohort: dataCohortColumn
+        ? (filteredValue(hostFilterList ?? [], dataCohortColumn) ?? 'all')
+        : localFilter.dataCohort,
+    }),
+    [hostFilterList, diagnosisColumn, dataCohortColumn, localFilter],
+  );
+  const pick = (key: keyof CohortFilter, value: string) => {
+    const column = key === 'diagnosis' ? diagnosisColumn : dataCohortColumn;
+    if (hostFilters && column)
+      hostFilters.onFilter(
+        column.entity,
+        column.field,
+        value === 'all' ? null : { values: [value] },
+      );
+    else setLocalFilter((f) => ({ ...f, [key]: value }));
+  };
   const [rankBy, setRankBy] = useState<MetricId>(initialRankBy ?? 'gap_after_anchor');
   const [selectBy, setSelectBy] = useState<SelectBy>('spread');
   const [k, setK] = useState(initialK ?? (compact ? Math.max(1, profiles.length - 1) : 4));
@@ -490,7 +520,7 @@ export function MultiPatient({
               <select
                 value={filter.diagnosis}
                 disabled={lockDiagnosis}
-                onChange={(e) => setFilter((f) => ({ ...f, diagnosis: e.target.value }))}
+                onChange={(e) => pick('diagnosis', e.target.value)}
               >
                 <option value="all">all</option>
                 {diagnoses.map((d) => (
@@ -504,7 +534,7 @@ export function MultiPatient({
               cohort
               <select
                 value={filter.dataCohort}
-                onChange={(e) => setFilter((f) => ({ ...f, dataCohort: e.target.value }))}
+                onChange={(e) => pick('dataCohort', e.target.value)}
               >
                 <option value="all">all</option>
                 {dataCohorts.map((d) => (
@@ -587,6 +617,24 @@ export function MultiPatient({
               />
               <button onClick={addPatient}>add</button>
             </span>
+            {hostFilters?.columns.patient && pinned.length > 0 && (
+              <button
+                className="link"
+                onClick={() =>
+                  toggleFilter(hostFilters.filters, hostFilters.onFilter, {
+                    ...hostFilters.columns.patient!,
+                    values: pinned,
+                  })
+                }
+              >
+                {isFilteredTo(hostFilters.filters, {
+                  ...hostFilters.columns.patient,
+                  values: pinned,
+                })
+                  ? 'stop filtering to the pinned patients'
+                  : `filter to the ${pinned.length} pinned`}
+              </button>
+            )}
             {removed.length > 0 && (
               <button className="link" onClick={() => setRemoved([])}>
                 restore {removed.length} removed

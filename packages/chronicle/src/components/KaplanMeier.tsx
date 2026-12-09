@@ -24,6 +24,7 @@ import type { Arm } from '../story/arms';
 import { MultiPatient } from './MultiPatient';
 import { stretchTransform, useSettled, useTimeZoom } from './useTimeZoom';
 import { Legend } from './Legend';
+import { isFilteredTo, toggleFilter, type ColumnFilter, type HostFilters } from '../story/filters';
 
 /**
  * Survival tab.
@@ -53,6 +54,8 @@ interface Props {
   onFocus: (id: string) => void;
   onAnchor: (a: AnchorId) => void;
   onOpenSingle: () => void;
+  /** the host's filters: each group can be picked, filtering the host to it */
+  hostFilters?: HostFilters;
 }
 
 const GUTTER = 232;
@@ -84,6 +87,8 @@ interface Group {
   members: PatientProfile[];
   /** size of the source list, when it differs from what this drop holds */
   listed?: number;
+  /** the host filter that selects this group, when there is one */
+  filter?: ColumnFilter;
 }
 
 interface Series {
@@ -150,6 +155,7 @@ export function KaplanMeier({
   onFocus,
   onAnchor,
   onOpenSingle,
+  hostFilters,
 }: Props) {
   const holder = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -224,6 +230,7 @@ export function KaplanMeier({
     [profiles, anchor, endpoint],
   );
 
+  const diagnosisColumn = hostFilters?.columns.diagnosis ?? null;
   // ── diagnosis / arm modes: one curve and one panel per group
   const groups: Group[] = useMemo(() => {
     if (mode === 'arm')
@@ -234,6 +241,7 @@ export function KaplanMeier({
         color: a.color,
         members: profiles.filter((p) => a.ids.includes(p.id)),
         listed: a.ids.length,
+        ...(a.filter ? { filter: a.filter } : {}),
       }));
     return [...new Set(profiles.map((p) => p.diagnosisCohort).filter((g): g is string => !!g))]
       .sort((a, b) => groupStyle(a).short.localeCompare(groupStyle(b).short) * -1)
@@ -243,8 +251,9 @@ export function KaplanMeier({
         long: g,
         color: groupStyle(g).color,
         members: profiles.filter((p) => p.diagnosisCohort === g),
+        ...(diagnosisColumn ? { filter: { ...diagnosisColumn, values: [g] } } : {}),
       }));
-  }, [profiles, mode, arms]);
+  }, [profiles, mode, arms, diagnosisColumn]);
   const groupCurves = useMemo(
     () =>
       Object.fromEntries(
@@ -919,6 +928,18 @@ export function KaplanMeier({
                 <span className="mp-swatch" style={{ background: g.color }} />
                 <b style={{ color: g.color }}>{g.short}</b>
                 <span>{g.long}</span>
+                {hostFilters && g.filter && (
+                  <button
+                    className="link"
+                    onClick={() =>
+                      toggleFilter(hostFilters.filters, hostFilters.onFilter, g.filter!)
+                    }
+                  >
+                    {isFilteredTo(hostFilters.filters, g.filter)
+                      ? 'stop filtering to this group'
+                      : 'filter to this group'}
+                  </button>
+                )}
               </div>
               <MultiPatient
                 key={`${g.key}:${anchor}`}
