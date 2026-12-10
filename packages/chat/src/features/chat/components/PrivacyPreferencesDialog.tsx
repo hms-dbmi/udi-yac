@@ -8,20 +8,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { useGlobal, useGlobalStore } from '@/app/UDIChatContext';
+import { useGlobal, useGlobalStore, useTracingChoice } from '@/app/UDIChatContext';
 import type { TracingPreference } from '@/stores/globalStore';
 
 /**
  * Asks whether the user shares their conversations with developers
- * (`tracing: 'ask'`). Opens on its own while unanswered, once per load and not
- * while read-only (there is no chat to record then), and from Privacy
- * preferences in the Session menu. Closing it without an answer leaves the
- * conversations redacted and asks again on the next load.
+ * (`tracing: 'ask'`, or a host with `onTracingChange`). Opens on its own while
+ * unanswered, once per load and not while read-only (there is no chat to
+ * record then), and from Privacy preferences in the Session menu. Closing it
+ * without an answer leaves the conversations redacted and asks again on the
+ * next load.
  */
 export function PrivacyPreferencesDialog() {
   const open = useGlobal((s) => s.privacyDialogOpen);
-  const preference = useGlobal((s) => s.tracingPreference);
   const readOnly = useGlobal((s) => s.readOnly);
+  const { answer: preference, choose } = useTracingChoice();
   const globalStore = useGlobalStore();
   const asked = useRef(false);
 
@@ -32,9 +33,8 @@ export function PrivacyPreferencesDialog() {
   }, [readOnly, preference, globalStore]);
 
   const answer = (choice: TracingPreference) => {
-    const { setTracingPreference, setPrivacyDialogOpen } = globalStore.getState();
-    setTracingPreference(choice);
-    setPrivacyDialogOpen(false);
+    choose(choice);
+    globalStore.getState().setPrivacyDialogOpen(false);
   };
 
   return (

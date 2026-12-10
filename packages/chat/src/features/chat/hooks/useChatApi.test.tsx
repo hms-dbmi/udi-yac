@@ -15,6 +15,7 @@ import {
   useMemoryBankStore,
   TracingProvider,
   useTraceRedacted,
+  useTracingChoice,
 } from '@/app/UDIChatContext';
 import type { UDIGrammar } from 'udi-toolkit/react';
 import { useChatApi } from './useChatApi';
@@ -219,7 +220,7 @@ describe('useTraceRedacted', () => {
   it('redacts in ask mode until the user chooses to share', () => {
     const wrapper = ({ children }: { children: ReactNode }) => (
       <UDIChatProvider>
-        <TracingProvider value="ask">{children}</TracingProvider>
+        <TracingProvider value={{ mode: 'ask' }}>{children}</TracingProvider>
       </UDIChatProvider>
     );
     const { result } = renderHook(
@@ -230,5 +231,38 @@ describe('useTraceRedacted', () => {
     expect(result.current.redacted).toBe(true);
     act(() => result.current.global.getState().setTracingPreference('full'));
     expect(result.current.redacted).toBe(false);
+  });
+});
+
+/**
+ * A host with `onTracingChange` keeps the answer itself: `tracing` carries it,
+ * and this browser's stored answer is ignored.
+ */
+describe('useTracingChoice with a listening host', () => {
+  afterEach(() => localStorage.clear());
+
+  it.each([
+    ['ask', null, true],
+    ['redacted', 'redacted', true],
+    ['full', 'full', false],
+  ] as const)('tracing=%s is the answer %s, redacted: %s', (mode, answer, redacted) => {
+    localStorage.setItem('udi-yac:tracing', 'full');
+    const onChange = vi.fn();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <UDIChatProvider>
+        <TracingProvider value={{ mode, onChange }}>{children}</TracingProvider>
+      </UDIChatProvider>
+    );
+    const { result } = renderHook(
+      () => ({ choice: useTracingChoice(), redacted: useTraceRedacted() }),
+      { wrapper },
+    );
+
+    expect(result.current.choice.asks).toBe(true);
+    expect(result.current.choice.answer).toBe(answer);
+    expect(result.current.redacted).toBe(redacted);
+    act(() => result.current.choice.choose('redacted'));
+    expect(onChange).toHaveBeenCalledWith('redacted');
+    expect(localStorage.getItem('udi-yac:tracing')).toBe('full');
   });
 });

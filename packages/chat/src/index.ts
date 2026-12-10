@@ -6,6 +6,7 @@ export type {
   FilterMode,
   ReadOnlyOption,
   TracingMode,
+  TracingPreference,
   UDICohort,
   UDIFilter,
 } from './app/UDIChatConfig';

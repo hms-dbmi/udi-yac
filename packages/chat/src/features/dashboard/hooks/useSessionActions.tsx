@@ -16,7 +16,7 @@ import {
   useIssueReporting,
   useMemoryBankStore,
   useSavedSessionsKey,
-  useTracingMode,
+  useTracingChoice,
   useTracker,
 } from '@/app/UDIChatContext';
 import { applySessionExport } from '../utils/applySessionExport';
@@ -51,7 +51,7 @@ export function useSessionActions(): {
   const cubeMeasureFields = useDataPackage((s) => s.cubeMeasureFields);
   const globalStore = useGlobalStore();
   const issueReporting = useIssueReporting();
-  const tracingMode = useTracingMode();
+  const tracingChoice = useTracingChoice();
   const trackEvent = useTracker();
   const savedSessionsKey = useSavedSessionsKey();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -142,7 +142,7 @@ export function useSessionActions(): {
         ? [{ label: 'Saved in browser…', Icon: HardDrive, onSelect: () => setSavedOpen(true) }]
         : []),
       // Only when the user chooses: a host that fixed the mode leaves nothing to change.
-      ...(tracingMode === 'ask'
+      ...(tracingChoice.asks
         ? [
             {
               label: 'Privacy preferences…',

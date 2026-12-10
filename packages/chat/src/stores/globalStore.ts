@@ -37,13 +37,17 @@ export function readTracingPreference(): TracingPreference | null {
 
 /**
  * Whether the agent should record the conversation without its content: the
- * host's `tracing` mode, and in `'ask'` mode the user's answer. Unanswered
- * counts as redacted, so nothing is shared before the user agrees.
+ * host's `tracing` mode, and in `'ask'` mode the user's stored answer. With
+ * `hostListens` (`onTracingChange` set) `tracing` is the user's answer itself,
+ * `'ask'` meaning none yet. Unanswered counts as redacted, so nothing is
+ * shared before the user agrees.
  */
 export function isTraceRedacted(
   mode: 'full' | 'redacted' | 'ask' | undefined,
   preference: TracingPreference | null,
+  hostListens = false,
 ): boolean {
+  if (hostListens) return mode !== 'full';
   if (mode === 'ask') return preference !== 'full';
   return mode === 'redacted';
 }

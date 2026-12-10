@@ -22,6 +22,7 @@ import {
   IssueReportingProvider,
   TracingProvider,
   useTraceRedacted,
+  useTracingChoice,
   SplashMessagesProvider,
   TrackerProvider,
   useConversation,
@@ -87,7 +88,6 @@ function UDIChatInner({
   onCohortChange,
   onReadOnlyChange,
   issueReporting,
-  tracing,
 }: UDIChatConfig) {
   const conversationStore = useConversationStore();
   const dataPackageStore = useDataPackageStore();
@@ -103,6 +103,7 @@ function UDIChatInner({
   const apiKey = useApiKey({ requireApiKey: requireApiKey === true, allowApiKey });
   const trackEvent = useTracker();
   const redactTrace = useTraceRedacted();
+  const tracingChoice = useTracingChoice();
   const readOnly = useGlobal((s) => s.readOnly);
   const readOnlyLocked = useGlobal((s) => s.readOnlyLocked);
   const loadingPhase = useDataPackage((s) => s.loadingPhase);
@@ -530,7 +531,7 @@ function UDIChatInner({
         {readOnly && !readOnlyLocked && <ExploreDataButton onClick={exitReadOnly} />}
       </div>
       {issueReporting && <IssueReportDialog />}
-      {tracing === 'ask' && <PrivacyPreferencesDialog />}
+      {tracingChoice.asks && <PrivacyPreferencesDialog />}
     </div>
   );
 }
@@ -659,6 +660,10 @@ function UDIChatValidated(props: UDIChatConfig) {
   // scoped design tokens live) instead of to document.body, and so the
   // dashboard's drag state can be scoped to us rather than the host page.
   const rootRef = useRef<HTMLDivElement>(null);
+  const tracing = useMemo(
+    () => ({ mode: props.tracing ?? 'full', onChange: props.onTracingChange }),
+    [props.tracing, props.onTracingChange],
+  );
   // Charts and tables render inside `.udi-yac` but are drawn by Vega and
   // ag-grid, neither of which can see our CSS — so the theme has to be handed
   // to them as colors. `props.palette` still wins per channel.
@@ -673,7 +678,7 @@ function UDIChatValidated(props: UDIChatConfig) {
         >
           <ApiConfigProvider apiBaseUrl={props.apiBaseUrl} authToken={props.authToken}>
             <IssueReportingProvider value={props.issueReporting === true}>
-              <TracingProvider value={props.tracing ?? 'full'}>
+              <TracingProvider value={tracing}>
                 <TrackerProvider onEvent={props.onEvent}>
                   <DownloadActionsProvider actions={props.downloadActions}>
                     <DownloadButtonLabelProvider label={props.downloadButtonLabel}>
@@ -715,7 +720,12 @@ export function UDIChat(props: UDIChatConfig) {
           ? {
               apiBaseUrl,
               authToken: props.authToken,
-              isTraceRedacted: () => isTraceRedacted(props.tracing, readTracingPreference()),
+              isTraceRedacted: () =>
+                isTraceRedacted(
+                  props.tracing,
+                  readTracingPreference(),
+                  props.onTracingChange !== undefined,
+                ),
             }
           : undefined
       }

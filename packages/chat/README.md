@@ -149,6 +149,7 @@ Embedding in another app? Two things worth knowing up front:
 | `onCohortChange`        | `(cohort) => void`               | Called with the key fields of every `cohort.entity` row all filters leave, or `null` while none reaches it. See [Reporting the filtered cohort](#reporting-the-filtered-cohort).                                                                 |
 | `issueReporting`        | `boolean?`                       | Let users report a problem to the development team: a Report an issue item in the Session menu, a button on the crash screen, and an offer from the agent. Needs LangFuse on the agent, which records reports via `POST /v1/yac/issue_report`.   |
 | `tracing`               | `'full' \| 'redacted' \| 'ask'?` | What the agent's LangFuse records of each turn. See [Conversation privacy](#conversation-privacy). Default `'full'`.                                                                                                                             |
+| `onTracingChange`       | `(preference) => void`           | Keep the user's privacy answer on the host (per user) instead of in the browser. See [Conversation privacy](#conversation-privacy).                                                                                                              |
 | `className`             | `string?`                        | CSS class for the root element                                                                                                                                                                                                                   |
 | `style`                 | `CSSProperties?`                 | Inline styles for the root element                                                                                                                                                                                                               |
 
@@ -682,6 +683,16 @@ When the agent has LangFuse configured, it records each conversation turn for th
 - Report an issue (`issueReporting`) sends the session only when the user ticks **Share this conversation with developers**. The note and contact are always sent.
 
 `tracing="ask"` lets each user choose. A dialog, **Manage your privacy preferences**, asks on first load whether to share their conversations with developers; it waits while the chat is read-only. Until the user answers, requests are redacted, and closing the dialog without an answer asks again on the next load. The answer is kept in this origin's `localStorage` (`udi-yac:tracing`), shared by every data package, and the user changes it from **Privacy preferences…** in the Session menu.
+
+A host with logins can keep the answer per user instead. With `onTracingChange` set, the chat hands each answer to the host (`'full'` to share, `'redacted'` not to) and never touches `localStorage`. `tracing` then carries the user's answer: pass `'ask'` while they have none, which opens the dialog, and their answer once they have one. Until the host passes the answer back, the conversation stays redacted.
+
+```tsx
+<UDIChat
+  {...config}
+  tracing={user.tracingPreference ?? 'ask'}
+  onTracingChange={(preference) => saveUserPreference({ tracingPreference: preference })}
+/>
+```
 
 ### Debug Mode (type `//admin` in chat)
 

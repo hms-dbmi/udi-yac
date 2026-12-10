@@ -67,6 +67,15 @@ describe('isTraceRedacted', () => {
   ] as const)('mode %s with answer %s redacts: %s', (mode, preference, redacted) => {
     expect(isTraceRedacted(mode, preference)).toBe(redacted);
   });
+
+  it.each([
+    ['ask', true],
+    ['redacted', true],
+    ['full', false],
+  ] as const)('a listening host’s tracing=%s redacts: %s, whatever is stored', (mode, redacted) => {
+    expect(isTraceRedacted(mode, 'full', true)).toBe(redacted);
+    expect(isTraceRedacted(mode, 'redacted', true)).toBe(redacted);
+  });
 });
 
 describe('tracing preference', () => {

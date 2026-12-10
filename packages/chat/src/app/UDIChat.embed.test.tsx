@@ -385,6 +385,29 @@ describe('UDIChat — privacy preferences (tracing="ask")', () => {
     expect(screen.queryByRole('dialog', { name: PROMPT })).toBeNull();
   });
 
+  it('hands the answer to a host that keeps it, and offers it again from the menu', async () => {
+    const onTracingChange = vi.fn();
+    const { rerender } = render(
+      <UDIChat {...config} tracing="ask" onTracingChange={onTracingChange} />,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Share conversations' }));
+    expect(onTracingChange).toHaveBeenCalledWith('full');
+    expect(localStorage.getItem('udi-yac:tracing')).toBeNull();
+
+    // The host stores it per user and passes it back.
+    rerender(<UDIChat {...config} tracing="full" onTracingChange={onTracingChange} />);
+    await userEvent.click(screen.getByRole('button', { name: /Session/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Privacy preferences/ }));
+    expect(await screen.findByRole('dialog', { name: PROMPT })).toHaveTextContent(
+      'You are currently sharing your conversations.',
+    );
+  });
+
+  it('does not ask a listening host’s user who has answered', () => {
+    render(<UDIChat {...config} tracing="redacted" onTracingChange={vi.fn()} />);
+    expect(screen.queryByRole('dialog', { name: PROMPT })).toBeNull();
+  });
+
   it('has no menu item when the host fixed the mode', async () => {
     render(<UDIChat {...config} tracing="redacted" />);
     await userEvent.click(screen.getByRole('button', { name: /Session/ }));
