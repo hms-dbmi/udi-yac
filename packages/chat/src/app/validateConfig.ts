@@ -127,6 +127,10 @@ export function validateConfig(config: UDIChatConfig): void {
     errors.push('`filterMode` must be "separate" or "shared" when provided.');
   }
 
+  if (config.tracing != null && config.tracing !== 'full' && config.tracing !== 'redacted') {
+    errors.push('`tracing` must be "full" or "redacted" when provided.');
+  }
+
   if (errors.length > 0) {
     throw new Error(
       `UDIChat config is invalid:\n  - ${errors.join('\n  - ')}\n\n` +

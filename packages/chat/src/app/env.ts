@@ -10,6 +10,7 @@
  */
 
 import type { ReadOnlyOption } from '@/stores/globalStore';
+import type { TracingMode } from '@/app/UDIChatConfig';
 import { HUBMAP_DATAPACKAGE_URL } from '@/app/envVars';
 
 /** A blank value means "unset". CI interpolates `""` for an unset repo
@@ -55,4 +56,7 @@ export const env = {
   readOnly: readOnly(import.meta.env.VITE_UDI_READ_ONLY),
   initialSessionUrl: str(import.meta.env.VITE_UDI_INITIAL_SESSION),
   issueReporting: bool(import.meta.env.VITE_UDI_ISSUE_REPORTING, false),
+  // Unchecked here: validateConfig rejects a value that is not a mode, so a
+  // typo fails loudly instead of quietly recording conversations in full.
+  tracing: str(import.meta.env.VITE_UDI_TRACING) as TracingMode | undefined,
 };

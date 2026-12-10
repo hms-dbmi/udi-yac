@@ -170,3 +170,42 @@ describe('useChatApi after the conversation changes mid-request', () => {
     expect(result.current.api.isLoading).toBe(false);
   });
 });
+
+/**
+ * A redaction the agent did not confirm (an older agent, or a proxy that
+ * dropped the header) may have recorded the turn in full: the user is warned.
+ */
+describe('useChatApi trace redaction', () => {
+  it.each([
+    [true, 'redacted', false],
+    [true, 'off', false],
+    [true, null, true],
+    [true, 'full', true],
+    [false, null, false],
+  ])('redactTrace=%s with echo %s warns: %s', async (redactTrace, echo, warns) => {
+    stubFetch(
+      new Response('[]', {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(echo ? { 'X-Trace-Content': echo } : {}),
+        },
+      }),
+    );
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <UDIChatProvider>{children}</UDIChatProvider>
+    );
+    const { result } = renderHook(
+      () => ({
+        api: useChatApi({ apiBaseUrl: '/api/yac', redactTrace }),
+        conversation: useConversationStore(),
+      }),
+      { wrapper },
+    );
+
+    result.current.conversation.getState().addMessage({ role: 'user', content: 'hi' });
+    await act(() => result.current.api.retryLastUserMessage());
+
+    expect(result.current.api.redactionUnconfirmed).toBe(warns);
+  });
+});

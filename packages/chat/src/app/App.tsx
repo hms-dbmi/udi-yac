@@ -40,6 +40,7 @@ function App() {
         readOnly={env.readOnly}
         initialSession={initialSession}
         issueReporting={env.issueReporting}
+        tracing={env.tracing}
         recordUrl={import.meta.env.DEV ? hubmapRecordUrl : undefined}
         // One saved-sessions list per data package: a session only renders
         // against the package it was built on.

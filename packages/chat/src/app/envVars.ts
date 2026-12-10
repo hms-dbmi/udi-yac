@@ -81,6 +81,13 @@ export const ENV_VARS = [
       'Let users report a problem to the development team (Session menu, crash screen, and an offer from the agent). Reports go to the agent’s `POST /v1/yac/issue_report`, which records them in LangFuse, so turn this on only against an agent with LangFuse configured.',
   },
   {
+    name: 'VITE_UDI_TRACING',
+    docDefault: 'full',
+    example: 'redacted',
+    description:
+      'What the agent’s LangFuse records of each conversation turn: `full` (everything) or `redacted` (usage, cost and timings only; the agent records a placeholder in place of the prompts, messages and model outputs). See the `tracing` prop.',
+  },
+  {
     name: 'VITE_BASE',
     docDefault: '/',
     example: '/udi-yac/',

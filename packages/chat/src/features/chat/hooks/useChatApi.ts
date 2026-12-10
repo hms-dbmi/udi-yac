@@ -41,6 +41,9 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
   const { onQuotaRebuff, onNormalResponse } = options;
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The agent did not confirm a redaction we asked for: an older agent, or a
+  // proxy that dropped the header, so the turn may have been recorded in full.
+  const [redactionUnconfirmed, setRedactionUnconfirmed] = useState(false);
   const conversationStore = useConversationStore();
   const dataPackageStore = useDataPackageStore();
   const dataFiltersStore = useDataFiltersStore();
@@ -92,7 +95,7 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
       setError(null);
 
       try {
-        const { toolCalls, usage } = await queryLLM(
+        const { toolCalls, usage, traceContent } = await queryLLM(
           config,
           messages,
           dpState.dataPackageString,
@@ -101,6 +104,9 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
           filters,
           dashboard,
           controller.signal,
+        );
+        setRedactionUnconfirmed(
+          !!config.redactTrace && traceContent !== 'redacted' && traceContent !== 'off',
         );
         if (isStale()) return;
 
@@ -283,5 +289,6 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
     cancelQueuedMessage,
     isLoading,
     error,
+    redactionUnconfirmed,
   };
 }

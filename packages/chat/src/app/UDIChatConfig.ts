@@ -6,6 +6,9 @@ import type { ReadOnlyOption } from '@/stores/globalStore';
 
 export type { FilterMode, ReadOnlyOption, UDIFilter };
 
+/** What the agent's LangFuse records of the conversation: see {@link UDIChatConfig.tracing}. */
+export type TracingMode = 'full' | 'redacted';
+
 /** The subjects every filter in place leaves: see {@link UDIChatConfig.cohort}. */
 export interface UDICohort {
   entity: string;
@@ -266,6 +269,22 @@ export interface UDIChatConfig {
    * configured (without it the agent refuses reports, and never offers one).
    */
   issueReporting?: boolean;
+  /**
+   * What the agent's LangFuse records of each conversation turn.
+   *
+   * - `'full'` (default): everything, as before this option existed.
+   * - `'redacted'`: usage, cost and timings only. Every request carries
+   *   `X-Trace-Content: redacted`, and the agent records a placeholder in
+   *   place of the prompts, messages and model outputs. The session still
+   *   counts toward the deployment's usage figures. The Report an issue form
+   *   then includes the session only when the user ticks its checkbox.
+   *
+   * Needs an agent that honors the header (udiagent with redacted traces). The
+   * agent confirms it on every response; when it does not (an older agent, or
+   * a proxy that drops the header), the chat warns the user that the
+   * conversation may be recorded in full.
+   */
+  tracing?: TracingMode;
   className?: string;
   style?: React.CSSProperties;
 }

@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { useStore, type StoreApi } from 'zustand';
 import type { DownloadAction, EntityIconMap } from '@/features/dashboard';
-import type { TrackerFn } from '@/app/UDIChatConfig';
+import type { TracingMode, TrackerFn } from '@/app/UDIChatConfig';
 import { generateEventId } from '@/lib/utils';
 import {
   createConversationStore,
@@ -234,6 +234,20 @@ export const IssueReportingProvider = IssueReportingContext.Provider;
 
 export function useIssueReporting(): boolean {
   return useContext(IssueReportingContext);
+}
+
+// ---------------------------------------------------------------------------
+// LangFuse tracing (see UDIChatConfig.tracing)
+// ---------------------------------------------------------------------------
+
+/** The host's `tracing`. Full when absent, as before the option existed. */
+const TracingContext = createContext<TracingMode>('full');
+
+export const TracingProvider = TracingContext.Provider;
+
+/** Whether the agent should record this conversation without its content. */
+export function useTraceRedacted(): boolean {
+  return useContext(TracingContext) === 'redacted';
 }
 
 // ---------------------------------------------------------------------------

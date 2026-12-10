@@ -115,3 +115,28 @@ describe('queryLLM issue reporting flag', () => {
     expect(body(fetchMock)).not.toHaveProperty('issueReporting');
   });
 });
+
+/** A user who keeps their conversations private: the agent records no content. */
+describe('queryLLM trace redaction', () => {
+  it('asks for a redacted trace and returns what the agent recorded', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response('[]', {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'X-Trace-Content': 'redacted' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await queryLLM({ apiBaseUrl: '/api/yac', redactTrace: true }, [], '{}', '[]');
+
+    expect(fetchMock.mock.calls[0][1].headers['X-Trace-Content']).toBe('redacted');
+    expect(result.traceContent).toBe('redacted');
+  });
+
+  it('sends no header otherwise, and reads a missing echo as null', async () => {
+    const fetchMock = mockFetch();
+    const result = await queryLLM({ apiBaseUrl: '/api/yac' }, [], '{}', '[]');
+    expect(fetchMock.mock.calls[0][1].headers).not.toHaveProperty('X-Trace-Content');
+    expect(result.traceContent).toBeNull();
+  });
+});
