@@ -131,6 +131,20 @@ def test_record_issue_report_attaches_the_session_as_json():
     assert span_input["session"] is media.return_value
 
 
+def test_record_issue_report_without_a_session_attaches_nothing():
+    agent = UDIAgent.__new__(UDIAgent)
+    agent._langfuse_client = MagicMock()
+
+    with patch("langfuse.LangfuseMedia") as media:
+        agent.record_issue_report(
+            description="d", contact=None, source="menu", session=None, session_id="c"
+        )
+
+    media.assert_not_called()
+    span_input = agent._langfuse_client.update_current_span.call_args.kwargs["input"]
+    assert span_input["session"] is None
+
+
 def test_record_issue_report_is_a_no_op_without_langfuse():
     agent = UDIAgent.__new__(UDIAgent)
     assert agent.langfuse_enabled is False
@@ -275,6 +289,7 @@ def test_webhook_gets_the_note_and_links_but_not_the_session(webhook):
         "description": REPORT["description"],
         "contact": REPORT["contact"],
         "source": "menu",
+        "sessionIncluded": True,
         "traceId": "trace-123",
         "traceUrl": "https://lf.example/traces/trace-123",
         "sessionId": "conv-1",
@@ -284,6 +299,19 @@ def test_webhook_gets_the_note_and_links_but_not_the_session(webhook):
     assert "<https://lf.example/traces/trace-123|Open the report>" in body["text"]
     # The export itself stays in LangFuse.
     assert "messages" not in json.dumps(body)
+
+
+def test_report_without_the_session_is_accepted_and_says_so(webhook):
+    server_app, client, sent = webhook
+    recorded = []
+    server_app.agent.record_issue_report = lambda **kw: recorded.append(kw) or "trace-123"
+    body = {k: v for k, v in REPORT.items() if k != "session"}
+
+    assert _post(client, body).status_code == 200
+    assert recorded[0]["session"] is None
+    posted = json.loads(sent[0].data)
+    assert posted["report"]["sessionIncluded"] is False
+    assert "Session not included." in posted["text"]
 
 
 def test_webhook_text_escapes_slack_markup(webhook):

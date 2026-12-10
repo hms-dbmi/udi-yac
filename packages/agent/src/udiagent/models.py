@@ -61,9 +61,10 @@ class YACIssueReportRequest(BaseModel):
         description="Where the report was filed from: the Session menu, an agent "
         "offer in the chat, or the crash screen."
     )
-    session: dict = Field(
+    session: dict | None = Field(
+        default=None,
         description="The client's session export (on the crash screen, plus an "
-        "`error` block)."
+        "`error` block). Absent when the user chose not to share it.",
     )
 
 

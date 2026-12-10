@@ -208,7 +208,18 @@ a result is wrong. The user reviews and sends the report. `POST
 /v1/yac/issue_report` stores it in LangFuse with the session export, filed
 under the conversation's trace session, and optionally notifies
 `UDI_ISSUE_REPORT_WEBHOOK_URL` (see
-[Server Environment Variables](server.md#server-environment-variables)).
+[Server Environment Variables](server.md#server-environment-variables)). The
+session export is optional: a user who keeps their conversations out of
+LangFuse sends it only if they tick the report's checkbox.
+
+## Redacted traces
+
+A turn sent with `X-Trace-Content: redacted` is traced without its content:
+LangFuse keeps the session ID, model, token usage, cost and timings, so the
+session still counts toward usage and cost, and records `[redacted]` in place
+of every input, output and metadata. The response's `X-Trace-Content` header
+says what was recorded. See
+[Redacted traces](library.md#redacted-traces).
 
 ## Server-side data
 

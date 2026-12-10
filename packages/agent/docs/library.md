@@ -235,19 +235,29 @@ Tracing turns on when **any** of `langfuse_public_key`, `langfuse_secret_key`, o
 
 Installing `udiagent[langfuse]` alone does **not** enable tracing — credentials must be supplied explicitly. Library consumers who prefer environment-variable configuration should read the env vars themselves and pass the values to the constructor.
 
+### Redacted traces
+
+A user can keep their conversations out of LangFuse without dropping out of the usage figures. A redacted turn is still traced, with its session ID, model, token usage, cost and timings, but LangFuse records `[redacted]` in place of every observation's input, output and metadata, and tags the trace `content-redacted`. The agent applies this before anything is sent, through the LangFuse client's `mask` hook.
+
+- The chat asks for it per turn with the `X-Trace-Content: redacted` header (its `tracing` prop). `completions(..., redact_trace=redacts_trace(header))` honors it; the reference server reads the header itself. The response's `X-Trace-Content` header says what was recorded (`full`, `redacted`, or `off` without LangFuse), and the chat warns the user when a redaction it asked for was not confirmed. A proxy between the chat and the agent must forward the request header and the response header.
+- `UDIAgent(langfuse_redact_content=True)` (server: `LANGFUSE_REDACT_CONTENT`) redacts every turn.
+- Issue reports are never redacted: the user writes them for the team. A user who keeps their conversations out of LangFuse chooses whether a report includes the session export.
+- The mask learns which request it is masking from a context variable set by `UDIAgent.trace`. A turn's LLM calls must stay on that thread, or copy the context (`contextvars.copy_context()`) into any worker thread.
+- LangFuse keeps one set of resources per public key, and the first client built for a key fixes its mask. If a host builds its own `Langfuse` client with the same key before the agent's, redaction does not apply; the agent logs a warning when that happens.
+
 ## Serving the chat from your own backend
 
 The chat calls a handful of HTTP endpoints. A host that serves them from its own web framework (Flask, Django) needs only plain `udiagent`, not the `[server]` extra. `udiagent.api` holds the logic a host would otherwise copy from the reference server: each function takes the parsed JSON body, returns the JSON response body, and raises `EndpointError` with the status and `{code, error, errors}` body the chat reads. The reference FastAPI server calls the same functions, so a host answers exactly as it does. The request and response models are in `udiagent.models`.
 
-| Endpoint                           | Call                                                                           |
-| ---------------------------------- | ------------------------------------------------------------------------------ |
-| `POST /v1/yac/completions`         | `completions(orchestrator, body, openai_api_key=, session_id=, budget_check=)` |
-| `POST /v1/yac/vis_instantiate`     | `vis_instantiate(body)`                                                        |
-| `GET /v1/yac/metadata`             | `metadata(engines, caches, package, refresh=, token=, principal=)`             |
-| `POST /v1/yac/query`               | `query(engines, body, token=)`                                                 |
-| `POST /v1/yac/issue_report`        | `issue_report(agent, raw_body, session_id=, webhook_url=, defer=)`             |
-| `GET /v1/yac/structured_functions` | `udiagent.export_registry_json()`                                              |
-| `GET /v1/yac/examples`             | Your own list of prompts about your data.                                      |
+| Endpoint                           | Call                                                                                          |
+| ---------------------------------- | --------------------------------------------------------------------------------------------- |
+| `POST /v1/yac/completions`         | `completions(orchestrator, body, openai_api_key=, session_id=, budget_check=, redact_trace=)` |
+| `POST /v1/yac/vis_instantiate`     | `vis_instantiate(body)`                                                                       |
+| `GET /v1/yac/metadata`             | `metadata(engines, caches, package, refresh=, token=, principal=)`                            |
+| `POST /v1/yac/query`               | `query(engines, body, token=)`                                                                |
+| `POST /v1/yac/issue_report`        | `issue_report(agent, raw_body, session_id=, webhook_url=, defer=)`                            |
+| `GET /v1/yac/structured_functions` | `udiagent.export_registry_json()`                                                             |
+| `GET /v1/yac/examples`             | Your own list of prompts about your data.                                                     |
 
 Authentication, and which callers may use your OpenAI key, stay with your host. So do the query backends: `engines` maps a package name to a `udiagent.query.QueryEngine` (see the [query README](../src/udiagent/query/README.md)), and `caches` is an empty dict you keep between requests. You need them only for server-side data; the chat's default browser mode reads CSVs itself.
 

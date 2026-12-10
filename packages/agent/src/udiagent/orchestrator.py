@@ -275,6 +275,7 @@ class Orchestrator:
         filters: list[dict] | None = None,
         issue_reporting: bool = False,
         dashboard: dict | None = None,
+        redact_trace: bool = False,
     ) -> OrchestratorResult:
         """Run the orchestrator on a user request.
 
@@ -300,11 +301,14 @@ class Orchestrator:
             dashboard: The charts on the client's dashboard and in its memory
                 bank (see ``udiagent.dashboard``). ``None`` means the caller did
                 not say, which the prompt reports as every chart still open.
+            redact_trace: Record the turn in LangFuse without its content
+                (see ``UDIAgent.trace``). The agent's
+                ``langfuse_redact_content`` redacts every turn regardless.
 
         Returns:
             An ``OrchestratorResult`` with tool_calls, orchestrator_choice, and usage.
         """
-        with self.agent.trace(session_id=session_id):
+        with self.agent.trace(session_id=session_id, redact=self._redacts(redact_trace)):
             return self._run(
                 messages,
                 data_schema,
@@ -316,6 +320,11 @@ class Orchestrator:
                 issue_reporting=issue_reporting,
                 dashboard=dashboard,
             )
+
+    def _redacts(self, requested: bool) -> bool:
+        """Whether a turn is recorded redacted: on request, or always."""
+        # getattr: test doubles stand in for the agent without the flag.
+        return requested or getattr(self.agent, "langfuse_redact_content", False)
 
     def run_visualization(
         self,
@@ -344,7 +353,9 @@ class Orchestrator:
             "",
         )
         usage = Usage()
-        with self.agent.trace(session_id=session_id, name="visualization-run"):
+        with self.agent.trace(
+            session_id=session_id, name="visualization-run", redact=self._redacts(False)
+        ):
             tool_call = self._handle_create_visualization(
                 {"description": description} if description else {},
                 split_tool_calls(messages),

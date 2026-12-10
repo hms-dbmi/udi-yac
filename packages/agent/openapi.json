@@ -75,6 +75,24 @@
               "title": "X-Conversation-Id"
             },
             "description": "Groups the turns of one conversation into a LangFuse session."
+          },
+          {
+            "name": "X-Trace-Content",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`redacted` records the turn in LangFuse without its content: usage, cost and timings only, so it still counts toward usage. Absent or `full` records it in full; any other value redacts it.",
+              "title": "X-Trace-Content"
+            },
+            "description": "`redacted` records the turn in LangFuse without its content: usage, cost and timings only, so it still counts toward usage. Absent or `full` records it in full; any other value redacts it."
           }
         ],
         "requestBody": {
@@ -140,6 +158,12 @@
               },
               "X-Usage-Model": {
                 "description": "The model the turn ran on.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Trace-Content": {
+                "description": "What LangFuse recorded of the turn: `full`, `redacted` (usage, cost and timings only) or `off` (LangFuse is not configured).",
                 "schema": {
                   "type": "string"
                 }
@@ -608,16 +632,22 @@
                     "type": "string"
                   },
                   "session": {
-                    "additionalProperties": true,
-                    "description": "The client's session export (on the crash screen, plus an `error` block).",
-                    "title": "Session",
-                    "type": "object"
+                    "anyOf": [
+                      {
+                        "additionalProperties": true,
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The client's session export (on the crash screen, plus an `error` block). Absent when the user chose not to share it.",
+                    "title": "Session"
                   }
                 },
                 "required": [
                   "description",
-                  "source",
-                  "session"
+                  "source"
                 ],
                 "title": "YACIssueReportRequest",
                 "type": "object"

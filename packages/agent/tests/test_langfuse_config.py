@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from udiagent._compat import get_openai_class
-from udiagent.agent import UDIAgent
+from udiagent.agent import UDIAgent, _redact_mask
 
 
 class TestGetOpenaiClass:
@@ -64,6 +64,7 @@ class TestUDIAgentLangfuseOptIn:
             secret_key="sk-lf-test",
             host="https://lf.example.com",
             environment="staging",
+            mask=_redact_mask,
         )
 
     def test_partial_langfuse_kwargs_still_activate_path(self):
@@ -83,6 +84,7 @@ class TestUDIAgentLangfuseOptIn:
             secret_key=None,
             host="https://lf.example.com",
             environment=None,
+            mask=_redact_mask,
         )
 
 

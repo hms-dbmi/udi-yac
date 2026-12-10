@@ -258,6 +258,15 @@ class ServerConfig(BaseSettings):
             "Does not by itself enable tracing."
         ),
     )
+    langfuse_redact_content: bool = Field(
+        default=False,
+        description=(
+            "Record every conversation turn without its content: usage, cost "
+            "and timings only, as when the chat sends `X-Trace-Content: "
+            "redacted`. Sessions still count toward usage. Issue reports are "
+            "recorded as the user sent them."
+        ),
+    )
     udi_issue_report_webhook_url: str | None = Field(
         default=None,
         examples=['https://hooks.slack.com/services/T000/B000/XXXX'],
