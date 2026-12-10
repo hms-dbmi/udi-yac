@@ -14,6 +14,40 @@ export type ReadOnlyOption = boolean | 'locked';
 /** Where an issue report was started: the Session menu, an agent offer, or the crash screen. */
 export type IssueReportSource = 'menu' | 'chat' | 'crash';
 
+/**
+ * The user's answer to the privacy question (`tracing: 'ask'`): share their
+ * conversations with developers (`full`), or keep the content out (`redacted`).
+ */
+export type TracingPreference = 'full' | 'redacted';
+const TRACING_KEY = 'udi-yac:tracing';
+
+/**
+ * The user's stored answer, or `null` before they give one. Per origin, not
+ * per data package: it is about the user, not the dataset. Read here and by
+ * the crash screen, which sits outside the stores.
+ */
+export function readTracingPreference(): TracingPreference | null {
+  try {
+    const raw = localStorage.getItem(TRACING_KEY);
+    return raw === 'full' || raw === 'redacted' ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether the agent should record the conversation without its content: the
+ * host's `tracing` mode, and in `'ask'` mode the user's answer. Unanswered
+ * counts as redacted, so nothing is shared before the user agrees.
+ */
+export function isTraceRedacted(
+  mode: 'full' | 'redacted' | 'ask' | undefined,
+  preference: TracingPreference | null,
+): boolean {
+  if (mode === 'ask') return preference !== 'full';
+  return mode === 'redacted';
+}
+
 export const MIN_FONT_SCALE = 1;
 export const MAX_FONT_SCALE = 2;
 const FONT_SCALE_KEY = 'udi-yac:font-scale';
@@ -65,6 +99,10 @@ export interface GlobalState {
    * agent (a `ResetConversation` tool call).
    */
   resetConfirmOpen: boolean;
+  /** The user's privacy answer (`tracing: 'ask'`), or `null` before they give one. */
+  tracingPreference: TracingPreference | null;
+  /** The privacy preferences dialog: opened on first load while unanswered, and from the menu. */
+  privacyDialogOpen: boolean;
   toggleDebugMode: () => void;
   /**
    * Open/close the Data Overview and optionally pick the entity to expand.
@@ -80,6 +118,9 @@ export interface GlobalState {
   openIssueReport: (draft: string, source: IssueReportSource) => void;
   closeIssueReport: () => void;
   setResetConfirmOpen: (open: boolean) => void;
+  /** Store the user's answer, in `localStorage` too, so it outlives the page. */
+  setTracingPreference: (preference: TracingPreference) => void;
+  setPrivacyDialogOpen: (open: boolean) => void;
 }
 
 /** The text size in effect: the host's, when it set one, else the viewer's. */
@@ -103,6 +144,8 @@ export function createGlobalStore(
     hostFontScale,
     issueReport: { open: false, draft: '', source: 'menu' },
     resetConfirmOpen: false,
+    tracingPreference: readTracingPreference(),
+    privacyDialogOpen: false,
     toggleDebugMode: () => set((state) => ({ debugMode: !state.debugMode })),
     setOverview: (open, entity) =>
       set((state) => ({
@@ -123,5 +166,15 @@ export function createGlobalStore(
     closeIssueReport: () =>
       set((state) => ({ issueReport: { ...state.issueReport, open: false } })),
     setResetConfirmOpen: (open) => set({ resetConfirmOpen: open }),
+    setTracingPreference: (tracingPreference) => {
+      try {
+        localStorage.setItem(TRACING_KEY, tracingPreference);
+      } catch {
+        // localStorage unavailable: the answer holds for this page only, and
+        // the crash screen, which reads it from there, assumes redacted
+      }
+      set({ tracingPreference });
+    },
+    setPrivacyDialogOpen: (privacyDialogOpen) => set({ privacyDialogOpen }),
   }));
 }

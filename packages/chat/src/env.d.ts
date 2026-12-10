@@ -64,9 +64,10 @@ interface ImportMetaEnv {
   readonly VITE_UDI_ISSUE_REPORTING?: string;
   /**
    * What the agent’s LangFuse records of each conversation turn: `full`
-   * (everything) or `redacted` (usage, cost and timings only; the agent
+   * (everything), `redacted` (usage, cost and timings only; the agent
    * records a placeholder in place of the prompts, messages and model
-   * outputs). See the `tracing` prop.
+   * outputs), or `ask` (the user chooses in a dialog on first load; redacted
+   * until they answer). See the `tracing` prop.
    */
   readonly VITE_UDI_TRACING?: string;
   /**

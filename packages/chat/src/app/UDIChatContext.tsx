@@ -31,7 +31,12 @@ import {
   createMemoryBankStore,
   type MemoryBankState,
 } from '@/features/dashboard/stores/memoryBankStore';
-import { createGlobalStore, type GlobalState, type ReadOnlyOption } from '@/stores/globalStore';
+import {
+  createGlobalStore,
+  isTraceRedacted,
+  type GlobalState,
+  type ReadOnlyOption,
+} from '@/stores/globalStore';
 import { registerSnapshotSource } from './snapshotRegistry';
 
 interface UDIChatStores {
@@ -245,9 +250,15 @@ const TracingContext = createContext<TracingMode>('full');
 
 export const TracingProvider = TracingContext.Provider;
 
+export function useTracingMode(): TracingMode {
+  return useContext(TracingContext);
+}
+
 /** Whether the agent should record this conversation without its content. */
 export function useTraceRedacted(): boolean {
-  return useContext(TracingContext) === 'redacted';
+  const mode = useContext(TracingContext);
+  const preference = useGlobal((s) => s.tracingPreference);
+  return isTraceRedacted(mode, preference);
 }
 
 // ---------------------------------------------------------------------------

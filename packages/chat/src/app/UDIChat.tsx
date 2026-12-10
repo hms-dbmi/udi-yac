@@ -21,6 +21,7 @@ import {
   ApiConfigProvider,
   IssueReportingProvider,
   TracingProvider,
+  useTraceRedacted,
   SplashMessagesProvider,
   TrackerProvider,
   useConversation,
@@ -54,6 +55,7 @@ import type { UDIGrammar, UDIPalette } from 'udi-toolkit/react';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { DashboardPanel } from '@/features/dashboard/components/DashboardPanel';
 import { ConversationList } from '@/features/chat/components/ConversationList';
+import { PrivacyPreferencesDialog } from '@/features/chat/components/PrivacyPreferencesDialog';
 import { useApiKey } from '@/features/chat/hooks/useApiKey';
 import { ErrorBoundary } from './ErrorBoundary';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -62,7 +64,7 @@ import { ChatRootProvider } from '@/lib/chatRoot';
 import type { QueryConfig } from '@/features/chat/api/completions';
 import { validateConfig } from '@/app/validateConfig';
 import type { UDIChatConfig, UDICohort } from './UDIChatConfig';
-import { selectFontScale } from '@/stores/globalStore';
+import { isTraceRedacted, readTracingPreference, selectFontScale } from '@/stores/globalStore';
 
 export type { UDIChatConfig };
 
@@ -100,6 +102,7 @@ function UDIChatInner({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const apiKey = useApiKey({ requireApiKey: requireApiKey === true, allowApiKey });
   const trackEvent = useTracker();
+  const redactTrace = useTraceRedacted();
   const readOnly = useGlobal((s) => s.readOnly);
   const readOnlyLocked = useGlobal((s) => s.readOnlyLocked);
   const loadingPhase = useDataPackage((s) => s.loadingPhase);
@@ -435,7 +438,7 @@ function UDIChatInner({
     model,
     openAiKey: apiKey.openAiKey ?? undefined,
     issueReporting: issueReporting === true,
-    redactTrace: tracing === 'redacted',
+    redactTrace,
   };
 
   return (
@@ -527,6 +530,7 @@ function UDIChatInner({
         {readOnly && !readOnlyLocked && <ExploreDataButton onClick={exitReadOnly} />}
       </div>
       {issueReporting && <IssueReportDialog />}
+      {tracing === 'ask' && <PrivacyPreferencesDialog />}
     </div>
   );
 }
@@ -711,7 +715,7 @@ export function UDIChat(props: UDIChatConfig) {
           ? {
               apiBaseUrl,
               authToken: props.authToken,
-              isTraceRedacted: () => props.tracing === 'redacted',
+              isTraceRedacted: () => isTraceRedacted(props.tracing, readTracingPreference()),
             }
           : undefined
       }

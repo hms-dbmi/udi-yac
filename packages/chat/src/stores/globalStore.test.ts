@@ -1,5 +1,13 @@
-import { describe, it, expect } from 'vitest';
-import { createGlobalStore } from './globalStore';
+/**
+ * @vitest-environment jsdom
+ *
+ * jsdom for `localStorage`: the tracing preference (whether a conversation
+ * goes to the agent's LangFuse redacted) outlives the page.
+ */
+import { afterEach, describe, it, expect } from 'vitest';
+import { createGlobalStore, isTraceRedacted, readTracingPreference } from './globalStore';
+
+afterEach(() => localStorage.clear());
 
 describe('globalStore', () => {
   it('starts with debug off and production false', () => {
@@ -45,5 +53,31 @@ describe('globalStore', () => {
     store.getState().setOverview(true, null);
     expect(store.getState().overviewEntity).toBeNull();
     expect(store.getState().overviewOpen).toBe(true);
+  });
+});
+
+describe('isTraceRedacted', () => {
+  it.each([
+    [undefined, null, false],
+    ['full', 'redacted', false],
+    ['redacted', 'full', true],
+    ['ask', null, true],
+    ['ask', 'redacted', true],
+    ['ask', 'full', false],
+  ] as const)('mode %s with answer %s redacts: %s', (mode, preference, redacted) => {
+    expect(isTraceRedacted(mode, preference)).toBe(redacted);
+  });
+});
+
+describe('tracing preference', () => {
+  it('persists the answer for the next load', () => {
+    createGlobalStore().getState().setTracingPreference('full');
+    expect(readTracingPreference()).toBe('full');
+    expect(createGlobalStore().getState().tracingPreference).toBe('full');
+  });
+
+  it('reads an unknown stored value as no answer', () => {
+    localStorage.setItem('udi-yac:tracing', 'yes');
+    expect(readTracingPreference()).toBeNull();
   });
 });

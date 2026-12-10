@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { Bug, Upload, Download, HardDrive } from 'lucide-react';
+import { Bug, Upload, Download, HardDrive, Shield } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -16,6 +16,7 @@ import {
   useIssueReporting,
   useMemoryBankStore,
   useSavedSessionsKey,
+  useTracingMode,
   useTracker,
 } from '@/app/UDIChatContext';
 import { applySessionExport } from '../utils/applySessionExport';
@@ -50,6 +51,7 @@ export function useSessionActions(): {
   const cubeMeasureFields = useDataPackage((s) => s.cubeMeasureFields);
   const globalStore = useGlobalStore();
   const issueReporting = useIssueReporting();
+  const tracingMode = useTracingMode();
   const trackEvent = useTracker();
   const savedSessionsKey = useSavedSessionsKey();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -138,6 +140,16 @@ export function useSessionActions(): {
       { label: 'Import session', Icon: Upload, onSelect: handlePickFile },
       ...(savedSessionsKey
         ? [{ label: 'Saved in browser…', Icon: HardDrive, onSelect: () => setSavedOpen(true) }]
+        : []),
+      // Only when the user chooses: a host that fixed the mode leaves nothing to change.
+      ...(tracingMode === 'ask'
+        ? [
+            {
+              label: 'Privacy preferences…',
+              Icon: Shield,
+              onSelect: () => globalStore.getState().setPrivacyDialogOpen(true),
+            },
+          ]
         : []),
     ],
     reportIssue: issueReporting

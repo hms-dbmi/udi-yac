@@ -7,7 +7,7 @@ import type { ReadOnlyOption } from '@/stores/globalStore';
 export type { FilterMode, ReadOnlyOption, UDIFilter };
 
 /** What the agent's LangFuse records of the conversation: see {@link UDIChatConfig.tracing}. */
-export type TracingMode = 'full' | 'redacted';
+export type TracingMode = 'full' | 'redacted' | 'ask';
 
 /** The subjects every filter in place leaves: see {@link UDIChatConfig.cohort}. */
 export interface UDICohort {
@@ -278,6 +278,11 @@ export interface UDIChatConfig {
    *   place of the prompts, messages and model outputs. The session still
    *   counts toward the deployment's usage figures. The Report an issue form
    *   then includes the session only when the user ticks its checkbox.
+   * - `'ask'`: the user chooses. A dialog asks on first load (not while
+   *   read-only) and until they answer; closing it without an answer asks
+   *   again on the next load. Until they answer, requests are redacted. The
+   *   answer is kept in this origin's `localStorage` (`udi-yac:tracing`), and
+   *   the user changes it from Privacy preferences in the Session menu.
    *
    * Needs an agent that honors the header (udiagent with redacted traces). The
    * agent confirms it on every response; when it does not (an older agent, or

@@ -13,6 +13,8 @@ import {
   useDashboardStore,
   useGlobalStore,
   useMemoryBankStore,
+  TracingProvider,
+  useTraceRedacted,
 } from '@/app/UDIChatContext';
 import type { UDIGrammar } from 'udi-toolkit/react';
 import { useChatApi } from './useChatApi';
@@ -207,5 +209,26 @@ describe('useChatApi trace redaction', () => {
     await act(() => result.current.api.retryLastUserMessage());
 
     expect(result.current.api.redactionUnconfirmed).toBe(warns);
+  });
+});
+
+/** `tracing: 'ask'`: nothing is shared before the user agrees. */
+describe('useTraceRedacted', () => {
+  afterEach(() => localStorage.clear());
+
+  it('redacts in ask mode until the user chooses to share', () => {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <UDIChatProvider>
+        <TracingProvider value="ask">{children}</TracingProvider>
+      </UDIChatProvider>
+    );
+    const { result } = renderHook(
+      () => ({ redacted: useTraceRedacted(), global: useGlobalStore() }),
+      { wrapper },
+    );
+
+    expect(result.current.redacted).toBe(true);
+    act(() => result.current.global.getState().setTracingPreference('full'));
+    expect(result.current.redacted).toBe(false);
   });
 });
