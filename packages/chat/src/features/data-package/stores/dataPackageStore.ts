@@ -518,6 +518,13 @@ export function createDataPackageStore() {
       // The column on `entity` holding the subject's id, and the subject's
       // column it refers to — through a FK either way round.
       const subjectKey = (entity: string): { own: string; subject: string } | null => {
+        // The subject's own table holds the id in its primary key: no FK
+        // points a table at itself.
+        const pk =
+          entity === subject
+            ? resources.find((r) => r.name === subject)?.schema?.primaryKey?.at(-1)
+            : undefined;
+        if (pk) return { own: pk, subject: pk };
         const fkFrom = (source: string, target: string) =>
           resources
             .find((r) => r.name === source)

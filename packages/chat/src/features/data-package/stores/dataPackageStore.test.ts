@@ -564,12 +564,13 @@ describe('dataPackageStore — display labels', () => {
 describe('dataPackageStore — getSubjectRelationship', () => {
   // Event and Surgery each key to Patient under their own column name;
   // Visit keys to Site only, a sibling of nothing about patients.
-  const resource = (name: string, fks: Array<[string, string, string]> = []) => ({
+  const resource = (name: string, fks: Array<[string, string, string]> = [], pk?: string) => ({
     name,
     path: `${name}.csv`,
     'udi:row_count': 10,
     schema: {
       fields: [],
+      ...(pk ? { primaryKey: [pk] } : {}),
       foreignKeys: fks.map(([field, ref, refField]) => ({
         fields: [field],
         reference: { resource: ref, fields: [refField] },
@@ -582,7 +583,7 @@ describe('dataPackageStore — getSubjectRelationship', () => {
       dataPackage: {
         'udi:path': 'data',
         resources: [
-          resource('Patient', [['site', 'Site', 'id']]),
+          resource('Patient', [['site', 'Site', 'id']], 'id'),
           resource('Event', [['patient_id', 'Patient', 'id']]),
           resource('Surgery', [['pid', 'Patient', 'id']]),
           resource('Site'),
@@ -606,6 +607,19 @@ describe('dataPackageStore — getSubjectRelationship', () => {
     expect(s.getSubjectRelationship('Event', 'Surgery', 'Patient')).toEqual({
       originKey: 'patient_id',
       targetKey: 'pid',
+    });
+  });
+
+  it("keys a filter on the subject's own table by its primary key", () => {
+    // No FK points Patient at itself: a filter on Patient reached nothing.
+    const s = store();
+    expect(s.getSubjectRelationship('Patient', 'Event', 'Patient')).toEqual({
+      originKey: 'id',
+      targetKey: 'patient_id',
+    });
+    expect(s.getSubjectRelationship('Patient', 'Patient', 'Patient')).toEqual({
+      originKey: 'id',
+      targetKey: 'id',
     });
   });
 
