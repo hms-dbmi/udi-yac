@@ -43,6 +43,79 @@ MAX_GROUPS = 10
 #: Label for values no group claims, when the grouping does not name one.
 DEFAULT_OTHER_LABEL = "Other"
 
+#: The grouping parameter, declared as a real object rather than JSON inside a
+#: string. Models are markedly worse at emitting a valid JSON document as a
+#: string value than at filling typed fields, and these tools already ask for
+#: fourteen other arguments — this was the one most likely to come back
+#: malformed, and a malformed one costs the whole tool call.
+#:
+#: Each field carries its own description, so the shape no longer has to be
+#: spelled out in prose that competed with the tool description for the 1024
+#: character budget.
+GROUPING_SCHEMA = {
+    "type": "object",
+    "description": (
+        "OPTIONAL. Combine the stratifier's values into a few named strata. Omit "
+        "it entirely for one stratum per distinct value, which is usually what "
+        "you want. Supply it when the request compares GROUPS of values rather "
+        "than every value ('white versus all other races'), or splits a number "
+        "at a threshold ('over 65'). At most 10 strata."
+    ),
+    "properties": {
+        "type": {
+            "type": "string",
+            "enum": ["nominal", "quantitative"],
+            "description": (
+                "'nominal' to combine named values, 'quantitative' to cut a "
+                "number at thresholds. Must match the stratifier column's type."
+            ),
+        },
+        "groups": {
+            "type": "array",
+            "description": (
+                "Nominal only. One entry per stratum. Values not listed in any "
+                "group fall into 'other'."
+            ),
+            "items": {
+                "type": "object",
+                "properties": {
+                    "label": {
+                        "type": "string",
+                        "description": "What this stratum is called in the legend.",
+                    },
+                    "values": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": (
+                            "Column values in this stratum, copied EXACTLY as "
+                            "they appear in the data, including case. A value "
+                            "may appear in only one group."
+                        ),
+                    },
+                },
+                "required": ["label", "values"],
+            },
+        },
+        "other": {
+            "type": ["string", "null"],
+            "description": (
+                "Nominal only. Label for values no group claims; null to leave "
+                "them out of the chart entirely. Defaults to 'Other'."
+            ),
+        },
+        "cuts": {
+            "type": "array",
+            "items": {"type": "number"},
+            "description": (
+                "Quantitative only. Ascending thresholds; N cuts make N+1 "
+                "buckets, each half-open on the right — a cut at 65 puts 65 in "
+                "the upper bucket."
+            ),
+        },
+    },
+    "required": ["type"],
+}
+
 #: The column every field-stratified chart splits by.
 #:
 #: Named here rather than in the template builder because both sides need it: the
