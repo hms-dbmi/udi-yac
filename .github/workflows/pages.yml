@@ -66,6 +66,10 @@ jobs:
       - name: Build udi-yac library
         run: pnpm --filter udi-yac build:lib
 
+      # The app page offers it on the pcx package, from its library build.
+      - name: Build udi-chronicle
+        run: pnpm --filter udi-chronicle build:lib
+
       # Datasets and sessions come from sample-data/catalog.json; these set
       # only the agent connection. Issue reports need LangFuse on that agent.
       - name: Build landing page, docs and app page
