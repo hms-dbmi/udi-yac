@@ -19,6 +19,21 @@ describe('repackRowMajor', () => {
     expect(out).toEqual([{ i: 'C', x: 0, y: 0, w: 1, h: 1, moved: false }]);
   });
 
+  it('places the new item right after `after`, or first when that is gone', () => {
+    const existing: LayoutItem[] = [
+      { i: 'P', x: 0, y: 0, w: 2, h: 9 },
+      { i: 'A', x: 0, y: 9, w: 1, h: 9 },
+    ];
+    const after = repackRowMajor(existing, { i: 'C', x: 0, y: 0, w: 1, h: 9 }, 2, 'P');
+    expect(after.map((it) => [it.i, it.x, it.y])).toEqual([
+      ['P', 0, 0],
+      ['C', 0, 9],
+      ['A', 1, 9],
+    ]);
+    const missing = repackRowMajor(existing, { i: 'C', x: 0, y: 0, w: 1, h: 9 }, 2, 'gone');
+    expect(missing[0].i).toBe('C');
+  });
+
   it('matches the A/B/C user example with cols=2', () => {
     const existing: LayoutItem[] = [
       { i: 'A', x: 0, y: 0, w: 1, h: 9 },

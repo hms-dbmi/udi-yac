@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Chronicle, type ChronicleView } from './Chronicle';
-import { TABLES, parseRows, type PcxBundle } from './core';
+import { EventPanel } from './components/Inspector';
+import { TABLES, buildStoryline, eventKey, parseRows, type PcxBundle } from './core';
+import { computeCohort } from './story/cohort';
+import { deriveTrack } from './story/states';
 import { ANCHORS, type AnchorId } from './story/multi';
 import type { Endpoint } from './story/km';
 import type { ChronicleCohort } from './story/arms';
@@ -28,6 +31,7 @@ interface PluginProps {
   palette: { category?: unknown };
   filters: ColumnFilter[];
   onFilter: OnFilter;
+  openCard?: (tool: string, args: Record<string, unknown>, title?: string) => void;
 }
 
 const VIEWS: ChronicleView[] = ['single', 'multi', 'km'];
@@ -71,6 +75,25 @@ export const CHRONICLE_TOOL = {
   split: true,
 };
 
+/**
+ * One event in its own card, opened from a timeline's event panel. Not for
+ * the agent: it can't know an event's key.
+ */
+export const EVENT_TOOL = {
+  name: 'chronicle_event',
+  description: "One clinical event of one patient, opened from Chronicle's timeline.",
+  parameters: {
+    type: 'object',
+    properties: {
+      patient_id: { type: 'string', description: "The patient's research id." },
+      event: { type: 'string', description: 'The event: its table and a hash of its row.' },
+    },
+    required: ['patient_id', 'event'],
+    additionalProperties: false,
+  },
+  agent: false,
+};
+
 function pick<T extends string>(value: unknown, allowed: readonly T[]): T | undefined {
   return allowed.includes(value as T) ? (value as T) : undefined;
 }
@@ -91,8 +114,8 @@ export function readTables(query: PluginProps['query']): Promise<PcxBundle> {
   );
 }
 
-/** Reads the six PCX tables through the host, then renders Chronicle for its cohorts. */
-function ChroniclePluginView({ args, cohorts, query, palette, filters, onFilter }: PluginProps) {
+/** The six PCX tables through the host's `query`, read again when it changes. */
+function useTables(query: PluginProps['query']) {
   const [bundle, setBundle] = useState<PcxBundle | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -109,7 +132,12 @@ function ChroniclePluginView({ args, cohorts, query, palette, filters, onFilter 
       stale = true;
     };
   }, [query]);
+  return { bundle, error };
+}
 
+/** Reads the six PCX tables through the host, then renders Chronicle for its cohorts. */
+function TimelineView({ args, cohorts, query, palette, filters, onFilter, openCard }: PluginProps) {
+  const { bundle, error } = useTables(query);
   const colors = Array.isArray(palette.category) ? (palette.category as string[]) : [];
   const colorsKey = colors.join();
   const chronicleCohorts = useMemo<ChronicleCohort[]>(
@@ -140,7 +168,67 @@ function ChroniclePluginView({ args, cohorts, query, palette, filters, onFilter 
       chrome={false}
       filters={filters}
       onFilter={onFilter}
+      onOpenEvent={
+        openCard &&
+        ((e) =>
+          openCard(
+            EVENT_TOOL.name,
+            { patient_id: e.patientId, event: eventKey(e) },
+            `${e.patientId} · ${e.label}`,
+          ))
+      }
     />
+  );
+}
+
+/**
+ * One event's panel, found again by its key in what the tab's filters keep: a
+ * patient filtered out, or a row since changed, says so rather than show
+ * something else.
+ */
+function EventCardView({ args, query }: PluginProps) {
+  const { bundle, error } = useTables(query);
+  const patientId = String(args.patient_id ?? '');
+  const key = String(args.event ?? '');
+  const found = useMemo(() => {
+    const patient = bundle?.patients.get(patientId);
+    if (!bundle || !patient) return null;
+    const story = buildStoryline(patient, bundle.eventsByPatient.get(patientId) ?? []);
+    const event = story.events.find((e) => eventKey(e) === key);
+    return event && { story, event, track: deriveTrack(story), cohort: computeCohort(bundle) };
+  }, [bundle, patientId, key]);
+
+  if (error) return <p className="udi-chronicle">{error}</p>;
+  if (!bundle) return <p className="udi-chronicle">reading the PCX tables…</p>;
+  if (!found)
+    return (
+      <p className="udi-chronicle event-card">
+        {bundle.patients.has(patientId)
+          ? `This event is no longer in ${patientId}'s record.`
+          : `${patientId} isn't among the patients this tab's filters keep.`}
+      </p>
+    );
+  const p = found.story.patient;
+  return (
+    <div className="udi-chronicle event-card">
+      <section className="who">
+        <div>
+          <span className="pid">{p.id}</span>
+          <span className="dx">
+            {p.integratedDiagnosis ?? p.diagnosisCohort ?? 'diagnosis not reported'}
+          </span>
+        </div>
+      </section>
+      <EventPanel event={found.event} track={found.track} cohort={found.cohort} />
+    </div>
+  );
+}
+
+function ChroniclePluginView(props: PluginProps) {
+  return props.tool === EVENT_TOOL.name ? (
+    <EventCardView {...props} />
+  ) : (
+    <TimelineView {...props} />
   );
 }
 
@@ -149,6 +237,6 @@ export const chroniclePlugin = {
   id: 'chronicle',
   label: 'Patient timelines',
   subject: 'Patient',
-  tools: [CHRONICLE_TOOL],
+  tools: [CHRONICLE_TOOL, EVENT_TOOL],
   Component: ChroniclePluginView,
 };

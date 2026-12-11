@@ -21,9 +21,11 @@ interface Props {
   bands: CourseBand[];
   cohort: CohortStats;
   selection: Selection;
+  /** Given, an event's panel offers to open it as its own card. */
+  onOpenEvent?: (event: ClinicalEvent) => void;
 }
 
-export function Inspector({ story, track, bands, cohort, selection }: Props) {
+export function Inspector({ story, track, bands, cohort, selection, onOpenEvent }: Props) {
   if (!selection)
     return (
       <div className="panel empty">
@@ -42,17 +44,27 @@ export function Inspector({ story, track, bands, cohort, selection }: Props) {
 
   const event = story.events.find((e) => e.id === selection.id);
   if (!event) return null;
-  return <EventPanel event={event} track={track} cohort={cohort} />;
+  return (
+    <EventPanel
+      event={event}
+      track={track}
+      cohort={cohort}
+      onOpen={onOpenEvent && (() => onOpenEvent(event))}
+    />
+  );
 }
 
-function EventPanel({
+/** One event: when, what was recorded, how it compares with the cohort, where it comes from. */
+export function EventPanel({
   event,
   track,
   cohort,
+  onOpen,
 }: {
   event: ClinicalEvent;
   track: Track;
   cohort: CohortStats;
+  onOpen?: () => void;
 }) {
   const slots = slotsForEvent(event, track.anchorDay, cohort);
   const fields = Object.entries(event.context).filter(([, v]) => v != null && v !== '');
@@ -64,6 +76,11 @@ function EventPanel({
           <div className="eyebrow">event · {event.eventType.replace(/_/g, ' ')}</div>
           <h3>{event.label}</h3>
           <div className="sub">{event.detail || '—'}</div>
+          {onOpen && (
+            <button className="link" onClick={onOpen}>
+              open as card
+            </button>
+          )}
         </div>
         <div className="when">
           <div className="big">{fromDx(event.time.startDay, track.anchorDay)}</div>

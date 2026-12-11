@@ -337,6 +337,11 @@ a new tab, when the agent opens one in the same reply). A plugin component (`UDI
 - **`onFilter(entity, field, keep)`**: set the tab's filter on a column, as a chart click does: it
   filters every chart, shows as a chip and a chat card, and narrows `cohorts`, the view's own
   included. Its origin is `plugin`; `null` removes it.
+- **`openCard(tool, args, title?)`**: open another card for one of the plugin's tools, chart-sized
+  and right after this one, such as a detail card for something clicked in the view. The same tool
+  and arguments again scroll to the open card. The card is saved with the session like any other.
+  Absent when the chat is read-only. A tool declared with `agent: false` is never sent to the
+  agent, for views only the plugin opens.
 
 Rules for a plugin package: render only scoped CSS (no resets, nothing on `:root`); take `react`
 as a peer dependency; import `udi-yac` for types only; and never import `udi-toolkit` at runtime,

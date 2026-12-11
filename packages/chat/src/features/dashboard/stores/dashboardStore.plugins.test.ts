@@ -52,6 +52,29 @@ describe('dashboardStore plugin cards', () => {
     expect(restored.getState().layout.items.map((it) => it.i)).toEqual(['2-0']);
   });
 
+  it('keeps an opened card chart-sized and titled, through an export and a repack', () => {
+    const store = createDashboardStore();
+    const opened: PluginCard = {
+      tool: 'chronicle_event',
+      args: { patient_id: 'C1', event: 'surgery:abc' },
+      title: 'C1 · Surgery',
+      size: 'chart',
+    };
+    store.getState().addPluginCard('2-0', card());
+    store.getState().addPluginCard('plugin-x', opened, '2-0');
+    const width = () => store.getState().layout.items.find((it) => it.i === 'plugin-x')!.w;
+    expect(width()).toBeLessThan(store.getState().gridCols);
+    store.getState().repackLayout();
+    expect(width()).toBeLessThan(store.getState().gridCols);
+
+    const exported = JSON.parse(JSON.stringify(store.getState().exportDashboard()));
+    const restored = createDashboardStore();
+    restored.getState().importDashboard({ ...exported, layout: { items: [] } }, null);
+    expect(restored.getState().pluginCards.get('plugin-x')).toEqual(opened);
+    const item = restored.getState().layout.items.find((it) => it.i === 'plugin-x')!;
+    expect(item.w).toBeLessThan(restored.getState().gridCols);
+  });
+
   it('exports no pluginCards key when there are none', () => {
     expect(createDashboardStore().getState().exportDashboard()).not.toHaveProperty('pluginCards');
   });

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { buildStoryline, formatDays, type PcxBundle } from './core';
+import { buildStoryline, formatDays, type ClinicalEvent, type PcxBundle } from './core';
 import { SketchTimeline } from './components/SketchTimeline';
 import { Inspector } from './components/Inspector';
 import { Legend } from './components/Legend';
@@ -47,6 +47,8 @@ export interface ChronicleProps {
    * pickers and pins filter the host, and each survival group can be picked.
    */
   onFilter?: OnFilter;
+  /** Given, an event's panel offers to open it as its own card (a udi-yac plugin's `openCard`). */
+  onOpenEvent?: (event: ClinicalEvent) => void;
 }
 
 /** Keep only the patients in `keys`. */
@@ -73,6 +75,7 @@ export function Chronicle({
   chrome = true,
   filters = [],
   onFilter,
+  onOpenEvent,
 }: ChronicleProps) {
   const [patientId, setPatientId] = useState<string>(initialPatientId);
   const [selection, setSelection] = useState<Selection>(null);
@@ -292,6 +295,7 @@ export function Chronicle({
             bands={bands}
             cohort={cohort}
             selection={selection}
+            onOpenEvent={onOpenEvent}
           />
         </>
       )}

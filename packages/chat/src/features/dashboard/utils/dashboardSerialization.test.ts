@@ -127,3 +127,25 @@ describe('parseSessionExport — title fields', () => {
     expect(result.value.visualizations[0].userTitle).toBeUndefined();
   });
 });
+
+describe('parseSessionExport — plugin cards', () => {
+  it("keeps an opened card's title and size, and drops unknown sizes", () => {
+    const result = parseSessionExport({
+      version: 1,
+      exportedAt: '2026-12-11T00:00:00.000Z',
+      conversation: minimalConversation,
+      visualizations: [],
+      layout: { items: [] },
+      pluginCards: [
+        { key: 'a', tool: 'chronicle_event', args: {}, title: 'C1 · Surgery', size: 'chart' },
+        { key: 'b', tool: 'chronicle_timeline', args: {}, size: 'huge' },
+      ],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.pluginCards).toEqual([
+      { key: 'a', tool: 'chronicle_event', args: {}, title: 'C1 · Surgery', size: 'chart' },
+      { key: 'b', tool: 'chronicle_timeline', args: {} },
+    ]);
+  });
+});

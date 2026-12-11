@@ -126,10 +126,17 @@ export interface DashboardExportVisualization {
   closed?: CloseNote;
 }
 
-/** A plugin view on the grid, opened by the agent's call to one of its tools. */
+/**
+ * A plugin view on the grid: opened by the agent's call to one of its tools
+ * (full width), or by another plugin card (`openCard`: chart-sized, titled).
+ */
 export interface PluginCard {
   tool: string;
   args: Record<string, unknown>;
+  /** The card's title, instead of the plugin's label. */
+  title?: string;
+  /** `chart`: a chart's size rather than the full width. */
+  size?: 'chart';
 }
 
 export interface DashboardExport {
@@ -225,8 +232,11 @@ export interface DashboardState {
     dataPackageStore?: StoreApi<DataPackageState>,
   ) => void;
   isActive: (key: string) => boolean;
-  /** Put a plugin view on the grid (no-op if `key` is already there). */
-  addPluginCard: (key: string, card: PluginCard) => void;
+  /**
+   * Put a plugin view on the grid (no-op if `key` is already there): first,
+   * or right after the card keyed `after`.
+   */
+  addPluginCard: (key: string, card: PluginCard, after?: string) => void;
   clearAllVisualizations: () => void;
   setFilterAllNullValues: (value: boolean) => void;
   toggleTableView: (key: string) => void;
@@ -335,8 +345,9 @@ function newDefaultItem(key: string): LayoutItem {
 // ponytail: one fixed height; let a plugin declare its own if one needs it
 const PLUGIN_CARD_H = 14;
 
-/** A plugin view spans the grid: its views need more room than a chart. */
-function pluginItem(key: string, cols: number): LayoutItem {
+/** A plugin view spans the grid (its views need more room than a chart), unless chart-sized. */
+function pluginItem(key: string, cols: number, card: PluginCard): LayoutItem {
+  if (card.size === 'chart') return newDefaultItem(key);
   return { ...newDefaultItem(key), w: Math.max(cols, MIN_CARD_W), h: PLUGIN_CARD_H };
 }
 
@@ -355,9 +366,10 @@ function insertItemRowMajor(
   layout: DashboardLayout,
   item: LayoutItem,
   cols: number,
+  after?: string,
 ): DashboardLayout {
   if (layout.items.some((it) => it.i === item.i)) return layout;
-  const items = repackRowMajor(layout.items, item, cols);
+  const items = repackRowMajor(layout.items, item, cols, after);
   return { items };
 }
 
@@ -755,13 +767,18 @@ export function createDashboardStore() {
 
     isActive: (key) => get().activeVisualizations.has(key),
 
-    addPluginCard: (key, card) =>
+    addPluginCard: (key, card, after) =>
       set((state) => {
         if (state.pluginCards.has(key)) return state;
-        // First, like a new chart, across the full width.
+        // First, like a new chart, or after the card that opened it.
         return {
           pluginCards: new Map(state.pluginCards).set(key, card),
-          layout: insertItemRowMajor(state.layout, pluginItem(key, state.gridCols), state.gridCols),
+          layout: insertItemRowMajor(
+            state.layout,
+            pluginItem(key, state.gridCols, card),
+            state.gridCols,
+            after,
+          ),
         };
       }),
 
@@ -1188,7 +1205,8 @@ export function createDashboardStore() {
         const cols = state.gridCols;
         const dp = dataPackageStore?.getState();
         const ordered = state.layout.items.map((it) => {
-          if (state.pluginCards.has(it.i)) return pluginItem(it.i, cols);
+          const plugin = state.pluginCards.get(it.i);
+          if (plugin) return pluginItem(it.i, cols, plugin);
           const viz = state.activeVisualizations.get(it.i);
           const h =
             viz && dp
@@ -1266,7 +1284,7 @@ export function createDashboardStore() {
       const pluginCards = new Map<string, PluginCard>(
         (payload.pluginCards ?? [])
           .filter((c) => !next.has(c.key))
-          .map(({ key, tool, args }) => [key, { tool, args }]),
+          .map(({ key, ...card }) => [key, card]),
       );
       const knownKeys = new Set([...next.keys(), ...pluginCards.keys()]);
       const cols = get().gridCols;
@@ -1276,7 +1294,8 @@ export function createDashboardStore() {
       const orphanItems: LayoutItem[] = [];
       for (const k of knownKeys) {
         if (placedKeys.has(k)) continue;
-        orphanItems.push(pluginCards.has(k) ? pluginItem(k, cols) : newDefaultItem(k));
+        const plugin = pluginCards.get(k);
+        orphanItems.push(plugin ? pluginItem(k, cols, plugin) : newDefaultItem(k));
       }
       // A v1 import (or any single-column export) lands as items all at x=0
       // with w=1 — re-pack against the current viewport so cards spread out

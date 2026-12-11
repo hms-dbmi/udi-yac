@@ -278,3 +278,17 @@ export function adaptPatientLevelRow(row: Row, cols: ColMap, i: number): Clinica
     flags: t.flags,
   };
 }
+
+/**
+ * An event's identity across reads: its table and a hash of its row. An `id`
+ * is the row's position in the result read, which moves with every filter
+ * change (and with the server's row order), so a saved reference uses this.
+ * Two identical rows share a key; they show the same thing.
+ */
+// ponytail: 32-bit FNV-1a, fine for one patient's few hundred rows; a row id column would be exact
+export function eventKey(event: Pick<ClinicalEvent, 'source' | 'raw'>): string {
+  const text = JSON.stringify(Object.entries(event.raw).sort(([a], [b]) => (a < b ? -1 : 1)));
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  return `${event.source.table}:${(hash >>> 0).toString(36)}`;
+}
