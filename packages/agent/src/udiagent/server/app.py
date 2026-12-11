@@ -9,6 +9,7 @@ Run with::
     uv run fastapi dev src/udiagent/server/app.py --port 8007
 """
 
+import functools
 import importlib.metadata
 import json
 import logging
@@ -31,6 +32,7 @@ from udiagent.api import (
     issue_report,
     metadata,
     query,
+    redacts_trace,
     vis_instantiate,
 )
 # Internal: the benchmark is not an endpoint hosts serve, so these stay private.
@@ -128,6 +130,7 @@ agent = UDIAgent(
     langfuse_secret_key=config.langfuse_secret_key,
     langfuse_host=config.langfuse_host,
     langfuse_environment=config.langfuse_environment,
+    langfuse_redact_content=config.langfuse_redact_content,
     openai_api=config.udi_openai_api,
     reasoning_effort=config.udi_reasoning_effort,
     temperature=None if config.udi_temperature == "omit" else config.udi_temperature,
@@ -172,9 +175,17 @@ app = FastAPI(
 
 # Optional budget-check hook.  Downstream integrators should monkey-patch this
 # (``server_app.app.state.budget_check = my_fn``) to consult their quota store.
-# The callback receives the accumulated ``Usage`` and returns a non-empty
-# message string to refuse the request, or ``None`` to proceed.
+# The callback receives the caller's decoded token (``verify_jwt``'s payload,
+# so a quota can key on ``sub`` or a role) and the turn's accumulated ``Usage``,
+# and returns a non-empty message string to refuse the request, or ``None`` to
+# proceed.
 app.state.budget_check = None
+
+
+def _budget_check(token_payload: dict):
+    """``app.state.budget_check`` bound to this request's token, or ``None``."""
+    check = app.state.budget_check
+    return functools.partial(check, token_payload) if check else None
 
 
 @app.exception_handler(EndpointError)
@@ -209,6 +220,9 @@ app.add_middleware(
         "X-Usage-Cache-Write-Tokens",
         "X-Usage-Reasoning-Tokens",
         "X-Usage-Model",
+        # Not a counter: lets the chat check that a request to redact the
+        # conversation's LangFuse trace was honored.
+        "X-Trace-Content",
     ],
 )
 
@@ -239,7 +253,7 @@ _IDP_UNREACHABLE = "The identity provider's keys could not be fetched (`JWT_JWKS
 _DB_FORBIDDEN = "`database_forbidden`: the database rejected the caller's forwarded identity (JWT passthrough)."
 _NO_BACKEND = "`no_backend`: no query backend is configured for the package."
 
-_USAGE_HEADERS = {
+_COMPLETION_HEADERS = {
     name: {"description": description, "schema": {"type": "string"}}
     for name, description in {
         "X-Usage-Prompt-Tokens": "Prompt tokens across every LLM call in the turn.",
@@ -249,6 +263,8 @@ _USAGE_HEADERS = {
         "X-Usage-Cache-Write-Tokens": "Prompt tokens written to the provider's cache.",
         "X-Usage-Reasoning-Tokens": "Reasoning tokens, a subset of completion tokens.",
         "X-Usage-Model": "The model the turn ran on.",
+        "X-Trace-Content": "What LangFuse recorded of the turn: `full`, `redacted` "
+        "(usage, cost and timings only) or `off` (LangFuse is not configured).",
     }.items()
 }
 
@@ -285,7 +301,7 @@ def read_root():
             "model": list[ToolCall],
             "description": "The turn's outcomes, in the order to apply them. A "
             "quota refusal is a `Rebuff` here too, not an error status.",
-            "headers": _USAGE_HEADERS,
+            "headers": _COMPLETION_HEADERS,
         },
         **_errors(
             {
@@ -316,6 +332,13 @@ def yac_completions(
         alias="X-Conversation-Id",
         description="Groups the turns of one conversation into a LangFuse session.",
     ),
+    x_trace_content: str | None = Header(
+        None,
+        alias="X-Trace-Content",
+        description="`redacted` records the turn in LangFuse without its content: "
+        "usage, cost and timings only, so it still counts toward usage. Absent or "
+        "`full` records it in full; any other value redacts it.",
+    ),
 ):
     """Run one conversation turn.
 
@@ -328,7 +351,8 @@ def yac_completions(
         request,
         openai_api_key=x_openai_key,
         session_id=x_conversation_id,
-        budget_check=app.state.budget_check,
+        budget_check=_budget_check(token_payload),
+        redact_trace=redacts_trace(x_trace_content),
     )
     return JSONResponse(content=tool_calls, headers=headers)
 
@@ -613,7 +637,7 @@ def yac_benchmark(
             data_domains=request.dataDomains,
             openai_api_key=x_openai_key,
             model=model,
-            budget_check=None if x_openai_key else app.state.budget_check,
+            budget_check=None if x_openai_key else _budget_check(token_payload),
         )
     except OpenAIError as exc:
         raise _llm_error(

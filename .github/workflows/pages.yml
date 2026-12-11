@@ -74,6 +74,7 @@ jobs:
           VITE_UDI_MODEL: ${{ vars.VITE_UDI_MODEL }}
           VITE_UDI_REQUIRE_API_KEY: ${{ vars.VITE_UDI_REQUIRE_API_KEY }}
           VITE_UDI_ISSUE_REPORTING: "true"
+          VITE_UDI_TRACING: ${{ vars.VITE_UDI_TRACING }}
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5

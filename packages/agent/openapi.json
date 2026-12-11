@@ -3,7 +3,7 @@
   "info": {
     "title": "UDIAgent API",
     "description": "The reference server for the YAC chat: it turns a conversation about a data package into charts, filters and answers, and optionally serves the package's data from a database. Every endpoint is stateless: the client sends the conversation, the data package descriptor and the active filters with each request. [How the agent works](https://hms-dbmi.github.io/udi-yac/docs/backend/architecture/) follows a request through it.",
-    "version": "0.12.1"
+    "version": "0.13.0"
   },
   "paths": {
     "/": {
@@ -75,6 +75,24 @@
               "title": "X-Conversation-Id"
             },
             "description": "Groups the turns of one conversation into a LangFuse session."
+          },
+          {
+            "name": "X-Trace-Content",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`redacted` records the turn in LangFuse without its content: usage, cost and timings only, so it still counts toward usage. Absent or `full` records it in full; any other value redacts it.",
+              "title": "X-Trace-Content"
+            },
+            "description": "`redacted` records the turn in LangFuse without its content: usage, cost and timings only, so it still counts toward usage. Absent or `full` records it in full; any other value redacts it."
           }
         ],
         "requestBody": {
@@ -140,6 +158,12 @@
               },
               "X-Usage-Model": {
                 "description": "The model the turn ran on.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Trace-Content": {
+                "description": "What LangFuse recorded of the turn: `full`, `redacted` (usage, cost and timings only) or `off` (LangFuse is not configured).",
                 "schema": {
                   "type": "string"
                 }
@@ -608,16 +632,22 @@
                     "type": "string"
                   },
                   "session": {
-                    "additionalProperties": true,
-                    "description": "The client's session export (on the crash screen, plus an `error` block).",
-                    "title": "Session",
-                    "type": "object"
+                    "anyOf": [
+                      {
+                        "additionalProperties": true,
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The client's session export (on the crash screen, plus an `error` block). Absent when the user chose not to share it.",
+                    "title": "Session"
                   }
                 },
                 "required": [
                   "description",
-                  "source",
-                  "session"
+                  "source"
                 ],
                 "title": "YACIssueReportRequest",
                 "type": "object"
@@ -872,7 +902,7 @@
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "`RenderVisualization`, `FilterData`, `FreeTextExplain`, `ClarifyVariable`, `Rebuff` or `OfferIssueReport`."
+            "description": "`RenderVisualization`, `FilterData`, `FreeTextExplain`, `ClarifyVariable` or `Rebuff`; or a UI action for the client to carry out: `OfferIssueReport`, `UpdateDashboard` or `ResetConversation`."
           },
           "arguments": {
             "additionalProperties": true,
@@ -891,7 +921,7 @@
               }
             ],
             "title": "Meta",
-            "description": "On a chart: its provenance (`tool_used`, `tool_args`, `tweakable_params`, ...), which `/v1/yac/vis_instantiate` takes back."
+            "description": "On a chart: its provenance (`tool_used`, `tool_args`, `tweakable_params`, ...), which `/v1/yac/vis_instantiate` takes back, and `replaces`, the key of an open chart whose place it takes."
           }
         },
         "additionalProperties": true,
@@ -985,6 +1015,19 @@
             "title": "Filters",
             "description": "The active filters as the client holds them: chat, host and chart brush, with the user's edits (see `udiagent.filters`).",
             "default": []
+          },
+          "dashboard": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dashboard",
+            "description": "The charts on the dashboard, in order, and those closed into the memory bank, by the key `\"{message index}-{tool call index}\"` of the call that made each: `{open: [{key, tableView?, sortByTotal?}], closed: [key]}` (see `udiagent.dashboard`)."
           },
           "issueReporting": {
             "type": "boolean",

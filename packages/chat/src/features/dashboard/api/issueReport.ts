@@ -5,8 +5,12 @@ export interface IssueReportBody {
   description: string;
   contact?: string;
   source: IssueReportSource;
-  /** The session export (on the crash screen, with an `error` block added). */
-  session: unknown;
+  /**
+   * The session export (on the crash screen, with an `error` block added).
+   * Left out when the user keeps their conversations private and did not
+   * share it; an agent without redacted traces rejects that with a 422.
+   */
+  session?: unknown;
 }
 
 /**

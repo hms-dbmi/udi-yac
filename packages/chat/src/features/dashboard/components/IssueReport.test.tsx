@@ -20,20 +20,23 @@ const json = (body: unknown, status = 200) =>
 
 afterEach(() => vi.unstubAllGlobals());
 
-function renderForm(onDone = vi.fn()) {
+function renderForm({ onDone = vi.fn(), traceRedacted = false } = {}) {
   const session = { version: 1, conversation: { messages: [] } };
   render(
     <IssueReportForm
       apiConfig={{ apiBaseUrl: '/api/yac', authToken: 'jwt-1' }}
       draft="The chart is empty"
       source="menu"
-      getSession={() => session}
+      traceRedacted={traceRedacted}
+      getSession={(includeConversation) => (includeConversation ? session : undefined)}
       getConversationId={() => 'conv-1'}
       onDone={onDone}
     />,
   );
   return session;
 }
+
+const SHARE = 'Share this conversation with developers so they can reproduce the problem.';
 
 describe('IssueReportForm', () => {
   it('posts the note, contact and session under the conversation id', async () => {
@@ -56,6 +59,34 @@ describe('IssueReportForm', () => {
       session,
     });
     expect(await screen.findByRole('status')).toHaveTextContent('abcdef12');
+  });
+
+  it('offers no share checkbox when conversations are traced in full', () => {
+    renderForm();
+    expect(screen.queryByRole('checkbox', { name: SHARE })).toBeNull();
+  });
+
+  it('leaves the session out of a redacted user’s report unless they share it', async () => {
+    const fetchMock = stubFetch(json({ traceId: 't' }));
+    renderForm({ traceRedacted: true });
+
+    expect(screen.getByRole('checkbox', { name: SHARE })).not.toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      description: 'The chart is empty',
+      source: 'menu',
+    });
+  });
+
+  it('sends the session when a redacted user ticks the box', async () => {
+    const fetchMock = stubFetch(json({ traceId: 't' }));
+    const session = renderForm({ traceRedacted: true });
+
+    await userEvent.click(screen.getByRole('checkbox', { name: SHARE }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).session).toEqual(session);
   });
 
   it('shows why a report was refused', async () => {

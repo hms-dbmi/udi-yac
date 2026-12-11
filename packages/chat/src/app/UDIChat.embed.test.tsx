@@ -12,7 +12,7 @@
  * in jsdom.
  */
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import type { DataPackage } from '@/types/dataPackage';
 import userEvent from '@testing-library/user-event';
 
@@ -344,6 +344,75 @@ describe('UDIChat — issue reporting', () => {
     await openSessionMenu();
     await userEvent.click(await screen.findByRole('menuitem', { name: /Report an issue/ }));
     expect(await screen.findByRole('dialog')).toHaveTextContent('Report an issue');
+  });
+});
+
+describe('UDIChat — privacy preferences (tracing="ask")', () => {
+  const PROMPT = 'Manage your privacy preferences';
+  afterEach(() => localStorage.clear());
+
+  it('asks on first load, stores the answer, and offers it again from the Session menu', async () => {
+    render(<UDIChat {...config} tracing="ask" />);
+    expect(await screen.findByRole('dialog', { name: PROMPT })).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('button', { name: "Don't share" }));
+    expect(localStorage.getItem('udi-yac:tracing')).toBe('redacted');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: PROMPT })).toBeNull());
+
+    await userEvent.click(screen.getByRole('button', { name: /Session/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Privacy preferences/ }));
+    expect(await screen.findByRole('dialog', { name: PROMPT })).toHaveTextContent(
+      'You are currently not sharing your conversations.',
+    );
+  });
+
+  it('leaves the preference unset when closed without an answer', async () => {
+    render(<UDIChat {...config} tracing="ask" />);
+    await screen.findByRole('dialog', { name: PROMPT });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: PROMPT })).toBeNull());
+    expect(localStorage.getItem('udi-yac:tracing')).toBeNull();
+  });
+
+  it('does not ask once answered, nor while read-only', () => {
+    localStorage.setItem('udi-yac:tracing', 'full');
+    const { unmount } = render(<UDIChat {...config} tracing="ask" />);
+    expect(screen.queryByRole('dialog', { name: PROMPT })).toBeNull();
+    unmount();
+
+    localStorage.clear();
+    render(<UDIDashboard {...config} tracing="ask" />);
+    expect(screen.queryByRole('dialog', { name: PROMPT })).toBeNull();
+  });
+
+  it('hands the answer to a host that keeps it, and offers it again from the menu', async () => {
+    const onTracingChange = vi.fn();
+    const { rerender } = render(
+      <UDIChat {...config} tracing="ask" onTracingChange={onTracingChange} />,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Share conversations' }));
+    expect(onTracingChange).toHaveBeenCalledWith('full');
+    expect(localStorage.getItem('udi-yac:tracing')).toBeNull();
+
+    // The host stores it per user and passes it back.
+    rerender(<UDIChat {...config} tracing="full" onTracingChange={onTracingChange} />);
+    await userEvent.click(screen.getByRole('button', { name: /Session/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Privacy preferences/ }));
+    expect(await screen.findByRole('dialog', { name: PROMPT })).toHaveTextContent(
+      'You are currently sharing your conversations.',
+    );
+  });
+
+  it('does not ask a listening host’s user who has answered', () => {
+    render(<UDIChat {...config} tracing="redacted" onTracingChange={vi.fn()} />);
+    expect(screen.queryByRole('dialog', { name: PROMPT })).toBeNull();
+  });
+
+  it('has no menu item when the host fixed the mode', async () => {
+    render(<UDIChat {...config} tracing="redacted" />);
+    await userEvent.click(screen.getByRole('button', { name: /Session/ }));
+    expect(await screen.findByRole('menuitem', { name: /Export session/ })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: /Privacy preferences/ })).toBeNull();
   });
 });
 

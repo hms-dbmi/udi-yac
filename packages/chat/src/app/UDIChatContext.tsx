@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { useStore, type StoreApi } from 'zustand';
 import type { DownloadAction, EntityIconMap } from '@/features/dashboard';
-import type { TrackerFn } from '@/app/UDIChatConfig';
+import type { TracingMode, TracingPreference, TrackerFn } from '@/app/UDIChatConfig';
 import { generateEventId } from '@/lib/utils';
 import {
   createConversationStore,
@@ -31,7 +31,12 @@ import {
   createMemoryBankStore,
   type MemoryBankState,
 } from '@/features/dashboard/stores/memoryBankStore';
-import { createGlobalStore, type GlobalState, type ReadOnlyOption } from '@/stores/globalStore';
+import {
+  createGlobalStore,
+  isTraceRedacted,
+  type GlobalState,
+  type ReadOnlyOption,
+} from '@/stores/globalStore';
 import { registerSnapshotSource } from './snapshotRegistry';
 
 interface UDIChatStores {
@@ -234,6 +239,52 @@ export const IssueReportingProvider = IssueReportingContext.Provider;
 
 export function useIssueReporting(): boolean {
   return useContext(IssueReportingContext);
+}
+
+// ---------------------------------------------------------------------------
+// LangFuse tracing (see UDIChatConfig.tracing)
+// ---------------------------------------------------------------------------
+
+/**
+ * The host's `tracing` (full when absent, as before the option existed) and
+ * its `onTracingChange`, when it keeps the user's answer itself.
+ */
+export interface TracingConfig {
+  mode: TracingMode;
+  onChange?: ((preference: TracingPreference) => void) | undefined;
+}
+
+const TracingContext = createContext<TracingConfig>({ mode: 'full' });
+
+export const TracingProvider = TracingContext.Provider;
+
+/** Whether the agent should record this conversation without its content. */
+export function useTraceRedacted(): boolean {
+  const { mode, onChange } = useContext(TracingContext);
+  const preference = useGlobal((s) => s.tracingPreference);
+  return isTraceRedacted(mode, preference, onChange !== undefined);
+}
+
+/**
+ * The user's say in it. `asks`: the user chooses (`tracing: 'ask'`, or a host
+ * that listens), so the privacy dialog and its menu item are on. `answer`:
+ * theirs, or `null` before they give one. `choose`: record an answer, with the
+ * host when it listens, else in this browser.
+ */
+export function useTracingChoice(): {
+  asks: boolean;
+  answer: TracingPreference | null;
+  choose: (preference: TracingPreference) => void;
+} {
+  const { mode, onChange } = useContext(TracingContext);
+  const stored = useGlobal((s) => s.tracingPreference);
+  const globalStore = useGlobalStore();
+  if (onChange) return { asks: true, answer: mode === 'ask' ? null : mode, choose: onChange };
+  return {
+    asks: mode === 'ask',
+    answer: stored,
+    choose: (preference) => globalStore.getState().setTracingPreference(preference),
+  };
 }
 
 // ---------------------------------------------------------------------------

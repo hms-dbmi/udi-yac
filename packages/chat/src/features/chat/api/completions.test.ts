@@ -88,6 +88,19 @@ describe('queryLLM filter state', () => {
   });
 });
 
+describe('queryLLM dashboard state', () => {
+  it('sends the open and closed charts, and an empty dashboard by default', async () => {
+    const dashboard = { open: [{ key: '3-0', tableView: true as const }], closed: ['1-0'] };
+    const fetchMock = mockFetch();
+    await queryLLM({ apiBaseUrl: '/api/yac' }, [], '{}', '[]', undefined, [], dashboard);
+    expect(body(fetchMock).dashboard).toEqual(dashboard);
+
+    const bare = mockFetch();
+    await queryLLM({ apiBaseUrl: '/api/yac' }, [], '{}', '[]');
+    expect(body(bare).dashboard).toEqual({ open: [], closed: [] });
+  });
+});
+
 /** The agent may offer an issue report only when the host switched reporting on. */
 describe('queryLLM issue reporting flag', () => {
   it('sends the flag when issue reporting is on', async () => {
@@ -100,5 +113,30 @@ describe('queryLLM issue reporting flag', () => {
     const fetchMock = mockFetch();
     await queryLLM({ apiBaseUrl: '/api/yac' }, [], '{}', '[]');
     expect(body(fetchMock)).not.toHaveProperty('issueReporting');
+  });
+});
+
+/** A user who keeps their conversations private: the agent records no content. */
+describe('queryLLM trace redaction', () => {
+  it('asks for a redacted trace and returns what the agent recorded', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response('[]', {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'X-Trace-Content': 'redacted' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await queryLLM({ apiBaseUrl: '/api/yac', redactTrace: true }, [], '{}', '[]');
+
+    expect(fetchMock.mock.calls[0][1].headers['X-Trace-Content']).toBe('redacted');
+    expect(result.traceContent).toBe('redacted');
+  });
+
+  it('sends no header otherwise, and reads a missing echo as null', async () => {
+    const fetchMock = mockFetch();
+    const result = await queryLLM({ apiBaseUrl: '/api/yac' }, [], '{}', '[]');
+    expect(fetchMock.mock.calls[0][1].headers).not.toHaveProperty('X-Trace-Content');
+    expect(result.traceContent).toBeNull();
   });
 });

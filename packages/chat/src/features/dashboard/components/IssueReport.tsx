@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -19,6 +20,7 @@ import {
   useGlobal,
   useGlobalStore,
   useTracker,
+  useTraceRedacted,
   type ApiConfig,
 } from '@/app/UDIChatContext';
 import type { IssueReportSource } from '@/stores/globalStore';
@@ -29,8 +31,18 @@ interface IssueReportFormProps {
   apiConfig: ApiConfig;
   draft: string;
   source: IssueReportSource;
-  /** Read at send time, so the report carries the session as it is then. */
-  getSession: () => unknown;
+  /**
+   * The user keeps their conversations out of the agent's LangFuse
+   * (`tracing: 'redacted'`), so the report carries the session only if they
+   * tick the box.
+   */
+  traceRedacted: boolean;
+  /**
+   * Read at send time, so the report carries the session as it is then.
+   * `includeConversation` is false when the user did not share it: return
+   * what may go without it (the crash screen keeps its error), or `undefined`.
+   */
+  getSession: (includeConversation: boolean) => unknown;
   getConversationId: () => string | null;
   /** Cancel, or Close after sending. */
   onDone: () => void;
@@ -54,6 +66,7 @@ export function IssueReportForm({
   apiConfig,
   draft,
   source,
+  traceRedacted,
   getSession,
   getConversationId,
   onDone,
@@ -61,9 +74,12 @@ export function IssueReportForm({
 }: IssueReportFormProps) {
   const [description, setDescription] = useState(draft);
   const [contact, setContact] = useState('');
+  const [shareSession, setShareSession] = useState(false);
   const [status, setStatus] = useState<Status>({ state: 'idle' });
   const descriptionId = useId();
   const contactId = useId();
+  const shareId = useId();
+  const includeConversation = !traceRedacted || shareSession;
 
   if (status.state === 'sent') {
     return (
@@ -92,15 +108,20 @@ export function IssueReportForm({
     const reply = contact.trim();
     if (!note) return;
     setStatus({ state: 'sending' });
+    const session = getSession(includeConversation);
     try {
       const { traceId } = await postIssueReport(apiConfig, getConversationId(), {
         description: note,
         ...(reply ? { contact: reply } : {}),
         source,
-        session: getSession(),
+        ...(session === undefined ? {} : { session }),
       });
       setStatus({ state: 'sent', reference: traceId ? traceId.slice(0, 8) : null });
-      onEvent?.('issue_report_submitted', { source, hasContact: reply !== '' });
+      onEvent?.('issue_report_submitted', {
+        source,
+        hasContact: reply !== '',
+        sharedSession: includeConversation,
+      });
     } catch (err) {
       setStatus({
         state: 'error',
@@ -134,10 +155,30 @@ export function IssueReportForm({
           onChange={(e) => setContact(e.target.value)}
         />
       </div>
-      <p className="udi:text-xs udi:text-muted-foreground">
-        Sends your note and this session (the same file <em>Export session</em> saves) to the
-        development team.
-      </p>
+      {traceRedacted ? (
+        <div className="udi:space-y-1">
+          <div className="udi:flex udi:items-start udi:gap-2">
+            <Checkbox
+              id={shareId}
+              className="udi:mt-0.5"
+              checked={shareSession}
+              onCheckedChange={(checked) => setShareSession(checked === true)}
+            />
+            <Label htmlFor={shareId} className="udi:font-normal udi:cursor-pointer">
+              Share this conversation with developers so they can reproduce the problem.
+            </Label>
+          </div>
+          <p className="udi:pl-6 udi:text-xs udi:text-muted-foreground">
+            This sends only this conversation, with this report. Your privacy preference does not
+            change.
+          </p>
+        </div>
+      ) : (
+        <p className="udi:text-xs udi:text-muted-foreground">
+          Sends your note and this session (the same file <em>Export session</em> saves) to the
+          development team.
+        </p>
+      )}
       {status.state === 'error' && (
         <p role="alert" className="udi:text-xs udi:text-destructive">
           {status.message}
@@ -169,6 +210,7 @@ export function IssueReportDialog() {
   const memoryBankStore = useMemoryBankStore();
   const apiConfig = useApiConfig();
   const trackEvent = useTracker();
+  const traceRedacted = useTraceRedacted();
 
   useEffect(() => {
     if (open) trackEvent('issue_report_opened', { source });
@@ -189,13 +231,16 @@ export function IssueReportDialog() {
             apiConfig={apiConfig}
             draft={draft}
             source={source}
-            getSession={() =>
-              currentSessionExport(
-                conversationStore.getState(),
-                dashboardStore.getState(),
-                dataFiltersStore.getState(),
-                memoryBankStore,
-              )
+            traceRedacted={traceRedacted}
+            getSession={(includeConversation) =>
+              includeConversation
+                ? currentSessionExport(
+                    conversationStore.getState(),
+                    dashboardStore.getState(),
+                    dataFiltersStore.getState(),
+                    memoryBankStore,
+                  )
+                : undefined
             }
             getConversationId={() => conversationStore.getState().conversationId}
             onDone={close}

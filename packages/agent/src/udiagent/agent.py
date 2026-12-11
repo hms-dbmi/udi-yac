@@ -2,7 +2,8 @@
 
 import json
 import logging
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 from types import SimpleNamespace
 from urllib.parse import quote
@@ -13,6 +14,30 @@ logger = logging.getLogger(__name__)
 
 OPENAI_APIS = ("chat_completions", "responses")
 VIS_TOOL_CHOICES = ("auto", "required")
+
+#: What LangFuse records in place of an observation's input, output and
+#: metadata when a turn is redacted (see ``UDIAgent.trace``).
+REDACTED = "[redacted]"
+#: The tag on every redacted trace, to filter them in LangFuse.
+REDACTED_TAG = "content-redacted"
+
+# Read by the mask below. A ContextVar, because LangFuse takes one mask for the
+# whole client: this is how the mask knows which request it is masking. It is
+# bound to the thread that set it, which is fine while a turn's LLM calls run
+# one after another on that thread; a turn that sends calls to a thread pool
+# must copy the context (contextvars.copy_context), as propagate_attributes
+# already requires for the session ID.
+_redacting: ContextVar[bool] = ContextVar("udiagent_redacting", default=False)
+
+
+def _redact_mask(*, data, **_kwargs):
+    """LangFuse's mask hook: hides content while a redacted turn runs.
+
+    LangFuse applies it to the input, output and metadata of every observation,
+    those of the ``langfuse.openai`` wrapper included, never to usage, cost,
+    model, timings or the session ID, so a redacted turn still counts.
+    """
+    return REDACTED if _redacting.get() else data
 
 
 @lru_cache(maxsize=128)
@@ -145,7 +170,8 @@ class UDIAgent:
     ``langfuse_secret_key``, or ``langfuse_host`` to route requests through
     ``langfuse.openai.OpenAI``. When none are provided, the plain ``openai``
     client is used and no traces are emitted (even if the ``langfuse``
-    package is installed).
+    package is installed). ``langfuse_redact_content=True`` records every turn
+    redacted: usage, cost and timings, but no content (see ``trace``).
 
     Request shaping applies to every LLM call (see ``create_completion``).
     The defaults send exactly what this package always sent, so a backend
@@ -174,6 +200,7 @@ class UDIAgent:
     temperature: float | None = 0.0
     max_completion_tokens: int | None = None
     vis_tool_choice: str = "auto"
+    langfuse_redact_content: bool = False
 
     def __init__(
         self,
@@ -187,6 +214,7 @@ class UDIAgent:
         langfuse_secret_key: str | None = None,
         langfuse_host: str | None = None,
         langfuse_environment: str | None = None,
+        langfuse_redact_content: bool = False,
         openai_api: str = "chat_completions",
         reasoning_effort: str | None = None,
         temperature: float | None = 0.0,
@@ -211,6 +239,7 @@ class UDIAgent:
         self.temperature = temperature
         self.max_completion_tokens = max_completion_tokens
         self.vis_tool_choice = vis_tool_choice
+        self.langfuse_redact_content = langfuse_redact_content
         self.gpt_model_name = gpt_model_name
         self.openai_base_url = openai_base_url
         # Either param opts in, matching the LangFuse convention below — a
@@ -242,12 +271,28 @@ class UDIAgent:
                 secret_key=langfuse_secret_key,
                 host=langfuse_host,
                 environment=langfuse_environment,
+                mask=_redact_mask,
             )
+            # LangFuse keeps one set of resources per public key, and the first
+            # client built for a key fixes its mask. A host that built its own
+            # client first would leave redaction silently off.
+            if getattr(self._langfuse_client, "_mask", _redact_mask) is not _redact_mask:
+                logger.warning(
+                    "Another LangFuse client for this public key was created "
+                    "first, without udiagent's mask: redacted turns will be "
+                    "recorded in full."
+                )
         self._openai_class = get_openai_class(use_langfuse=use_langfuse)
         self._init_server_model_connection(openai_api_key)
 
     @contextmanager
-    def trace(self, *, session_id: str | None = None, name: str = "orchestrator-run"):
+    def trace(
+        self,
+        *,
+        session_id: str | None = None,
+        name: str = "orchestrator-run",
+        redact: bool = False,
+    ):
         """Group every OpenAI call made within this block under one trace.
 
         When LangFuse is enabled, opens an enclosing span so the ``langfuse.openai``
@@ -255,6 +300,13 @@ class UDIAgent:
         a single turn into one trace instead of emitting a separate trace per call.
         ``session_id`` (the frontend's per-conversation ID) groups successive turns
         into one LangFuse session. When LangFuse is disabled this is a no-op.
+
+        ``redact`` records the turn without its content: every observation's
+        input, output and metadata becomes ``REDACTED``, and the trace is tagged
+        ``REDACTED_TAG``. Usage, cost, model, timings and the session ID are kept,
+        so the session still counts toward usage and cost. It is applied as
+        given: ``langfuse_redact_content`` is for the caller to add (as
+        ``Orchestrator.run`` does).
         """
         client = getattr(self, "_langfuse_client", None)
         if client is None:
@@ -262,13 +314,18 @@ class UDIAgent:
             return
         from langfuse import propagate_attributes
 
-        with client.start_as_current_observation(name=name):
-            with (
-                propagate_attributes(session_id=session_id)
-                if session_id
-                else nullcontext()
-            ):
-                yield
+        attributes: dict = {}
+        if session_id:
+            attributes["session_id"] = session_id
+        if redact:
+            attributes["tags"] = [REDACTED_TAG]
+        token = _redacting.set(redact)
+        try:
+            with client.start_as_current_observation(name=name):
+                with propagate_attributes(**attributes):
+                    yield
+        finally:
+            _redacting.reset(token)
 
     @property
     def langfuse_enabled(self) -> bool:
@@ -281,7 +338,7 @@ class UDIAgent:
         description: str,
         contact: str | None,
         source: str,
-        session: dict,
+        session: dict | None,
         session_id: str | None = None,
     ) -> str | None:
         """Record a user's issue report as an ``issue-report`` trace.
@@ -289,7 +346,11 @@ class UDIAgent:
         ``session_id`` (the conversation ID) files it in the same LangFuse
         session as the turns being reported. The session export goes up as a
         JSON attachment rather than inline, so a long conversation neither
-        bloats the trace nor hits the ingestion size limit.
+        bloats the trace nor hits the ingestion size limit. ``None`` (the user
+        did not share it) records the note without one.
+
+        A report is never redacted: the user wrote it for the team, and chose
+        whether it carries the session.
 
         Returns the trace ID, or ``None`` when LangFuse is disabled.
         """
@@ -304,7 +365,9 @@ class UDIAgent:
                     "description": description,
                     "contact": contact,
                     "source": source,
-                    "session": LangfuseMedia(
+                    "session": None
+                    if session is None
+                    else LangfuseMedia(
                         content_bytes=json.dumps(session).encode(),
                         content_type="application/json",
                     ),

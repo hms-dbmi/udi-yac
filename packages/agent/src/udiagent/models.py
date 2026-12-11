@@ -35,6 +35,14 @@ class YACCompletionRequest(BaseModel):
         description="The active filters as the client holds them: chat, host and "
         "chart brush, with the user's edits (see `udiagent.filters`).",
     )
+    # None from older clients; the prompt then treats every chart as open.
+    dashboard: dict | None = Field(
+        default=None,
+        description="The charts on the dashboard, in order, and those closed into "
+        'the memory bank, by the key `"{message index}-{tool call index}"` of the '
+        "call that made each: `{open: [{key, tableView?, sortByTotal?}], closed: "
+        "[key]}` (see `udiagent.dashboard`).",
+    )
     issueReporting: bool = Field(
         default=False,
         description="The client can send issue reports, so the agent may offer "
@@ -53,9 +61,10 @@ class YACIssueReportRequest(BaseModel):
         description="Where the report was filed from: the Session menu, an agent "
         "offer in the chat, or the crash screen."
     )
-    session: dict = Field(
+    session: dict | None = Field(
+        default=None,
         description="The client's session export (on the crash screen, plus an "
-        "`error` block)."
+        "`error` block). Absent when the user chose not to share it.",
     )
 
 
@@ -178,13 +187,15 @@ class ToolCall(BaseModel):
 
     name: str = Field(
         description="`RenderVisualization`, `FilterData`, `FreeTextExplain`, "
-        "`ClarifyVariable`, `Rebuff` or `OfferIssueReport`."
+        "`ClarifyVariable` or `Rebuff`; or a UI action for the client to carry "
+        "out: `OfferIssueReport`, `UpdateDashboard` or `ResetConversation`."
     )
     arguments: dict = Field(description="The payload; its shape depends on `name`.")
     meta: dict | None = Field(
         default=None,
         description="On a chart: its provenance (`tool_used`, `tool_args`, "
-        "`tweakable_params`, ...), which `/v1/yac/vis_instantiate` takes back.",
+        "`tweakable_params`, ...), which `/v1/yac/vis_instantiate` takes back, "
+        "and `replaces`, the key of an open chart whose place it takes.",
     )
 
 

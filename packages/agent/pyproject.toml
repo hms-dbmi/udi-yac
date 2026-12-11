@@ -1,12 +1,12 @@
 [project]
 name = "udiagent"
-version = "0.12.1"
+version = "0.13.0"
 description = "UDI Agent: LLM-powered data visualization orchestration library"
 readme = "README.md"
 requires-python = ">=3.12"
 license = {text = "MIT"}
 dependencies = [
-    "openai>=3.33.0",
+    "openai>=3.51.0",
     "jsonschema>=4.26.0",
     # Request models (udiagent.models). openai already installs it.
     "pydantic>=2",
@@ -16,7 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 langfuse = [
-    "langfuse>=4",
+    "langfuse>=5.0.2",
 ]
 # Amazon Bedrock SigV4 auth (IAM instance profile / task role). Unpinned: the
 # core openai floor already covers openai.providers.bedrock (added in 2.44.0).
@@ -25,7 +25,7 @@ bedrock = [
     "openai[bedrock]",
 ]
 server = [
-    "fastapi[standard]>=0.143.0",
+    "fastapi[standard]>=0.163.1",
     "python-jose[cryptography]>=3.5.0",
     "python-dotenv>=1.0.0",
     # Already pulled in by fastapi[standard]; declared because ServerConfig
@@ -42,14 +42,14 @@ codegen = [
     "udi-grammar-py",
 ]
 duckdb = [
-    "duckdb>=1.0.0",
+    "duckdb>=2.0.0",
 ]
 starrocks = [
     "pymysql>=1.1.0",
 ]
 test = [
     "pytest>=8.0.0",
-    "duckdb>=1.0.0",
+    "duckdb>=2.0.0",
     "cryptography>=42.0.0",
 ]
 all = [
