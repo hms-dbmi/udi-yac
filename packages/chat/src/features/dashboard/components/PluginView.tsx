@@ -7,10 +7,12 @@ import {
   useDataFiltersStore,
   useDataPackage,
   useDataPackageStore,
+  useGlobal,
   usePluginForTool,
   useTabScope,
 } from '@/app/UDIChatContext';
 import { Button } from '@/components/ui/button';
+import { generateEventId } from '@/lib/utils';
 import type { UDIPluginCohort, UDIPluginFilterValue, UDIPluginQuery } from '@/types/plugins';
 import type { PluginCard } from '../stores/dashboardStore';
 import {
@@ -25,8 +27,9 @@ import {
  * A plugin's component, given what the agent asked for, the tab's cohorts and
  * a way to read the tables. The cohorts follow the tab's filters.
  */
-export function PluginView({ card }: { card: PluginCard }) {
+export function PluginView({ cardKey, card }: { cardKey: string; card: PluginCard }) {
   const plugin = usePluginForTool(card.tool);
+  const readOnly = useGlobal((s) => s.readOnly);
   const scope = useTabScope();
   const dashboardStore = useDashboardStore();
   const dataFiltersStore = useDataFiltersStore();
@@ -122,6 +125,26 @@ export function PluginView({ card }: { card: PluginCard }) {
       ),
     [dashboardStore, dataFiltersStore, dataPackageStore, conversationStore],
   );
+  const openCard = useCallback(
+    (tool: string, args: Record<string, unknown>, title?: string) => {
+      if (!plugin?.tools.some((t) => t.name === tool)) {
+        console.warn(`UDIChat: "${plugin?.label}" can't open "${tool}", not one of its tools.`);
+        return;
+      }
+      const dashboard = dashboardStore.getState();
+      const same = JSON.stringify(args);
+      const open = [...dashboard.pluginCards].find(
+        ([, c]) => c.tool === tool && JSON.stringify(c.args) === same,
+      );
+      if (open) return dashboard.requestJumpToVisualization(open[0]);
+      dashboard.addPluginCard(
+        `plugin-${generateEventId()}`,
+        { tool, args, ...(title ? { title } : {}), size: 'chart' },
+        cardKey,
+      );
+    },
+    [plugin, dashboardStore, cardKey],
+  );
   const args = useMemo(() => {
     const rest = { ...card.args };
     delete rest.split_by;
@@ -144,6 +167,7 @@ export function PluginView({ card }: { card: PluginCard }) {
         palette={palette}
         filters={filters}
         onFilter={onFilter}
+        {...(readOnly ? {} : { openCard })}
       />
     </PluginErrorBoundary>
   );

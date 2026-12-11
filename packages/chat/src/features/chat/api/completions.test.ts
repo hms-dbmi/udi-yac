@@ -141,4 +141,36 @@ describe('queryLLM plugin tools', () => {
     await queryLLM({ apiBaseUrl: '/api/yac', pluginTools: [] }, [], '{}', '[]');
     expect(body(bare)).not.toHaveProperty('pluginTools');
   });
+
+  it('leaves out the tools a plugin keeps from the agent', async () => {
+    const parameters = { type: 'object', properties: {} };
+    const fetchMock = mockFetch();
+    await queryLLM(
+      {
+        apiBaseUrl: '/api/yac',
+        pluginTools: [
+          { name: 'chronicle_timeline', description: 'Timelines.', parameters },
+          { name: 'chronicle_event', description: 'One event.', parameters, agent: false },
+        ],
+      },
+      [],
+      '{}',
+      '[]',
+    );
+    expect(body(fetchMock).pluginTools.map((t: { name: string }) => t.name)).toEqual([
+      'chronicle_timeline',
+    ]);
+
+    const onlyHidden = mockFetch();
+    await queryLLM(
+      {
+        apiBaseUrl: '/api/yac',
+        pluginTools: [{ name: 'chronicle_event', description: '', parameters, agent: false }],
+      },
+      [],
+      '{}',
+      '[]',
+    );
+    expect(body(onlyHidden)).not.toHaveProperty('pluginTools');
+  });
 });

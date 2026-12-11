@@ -61,6 +61,11 @@ pickers follow the dashboard's filters:
 Each control reads "stop filtering …" while its filter holds, and a click then
 removes it. Opening a patient only moves the view; it never filters.
 
+An event's panel (click it on the timeline) has "open as card": the event in
+its own dashboard card, next to Chronicle's (`chronicle_event`, a tool kept
+from the agent). The card finds the event again by its table and a hash of its
+row, and says so when the tab's filters no longer keep the patient.
+
 ## As a component
 
 ```tsx

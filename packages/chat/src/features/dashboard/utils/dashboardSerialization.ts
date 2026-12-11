@@ -295,7 +295,15 @@ export function parseSessionExport(raw: unknown): ParseResult<SessionExport> {
   const pluginCards = Array.isArray(raw.pluginCards)
     ? raw.pluginCards.flatMap((c) =>
         isObject(c) && typeof c.key === 'string' && typeof c.tool === 'string' && isObject(c.args)
-          ? [{ key: c.key, tool: c.tool, args: c.args }]
+          ? [
+              {
+                key: c.key,
+                tool: c.tool,
+                args: c.args,
+                ...(typeof c.title === 'string' ? { title: c.title } : {}),
+                ...(c.size === 'chart' ? { size: 'chart' as const } : {}),
+              },
+            ]
           : [],
       )
     : [];

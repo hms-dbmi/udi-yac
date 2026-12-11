@@ -31,6 +31,16 @@
     padding: 26px 24px 60px;
   }
 
+  /* one event in its own udi-yac card */
+  &.event-card {
+    margin: 0;
+    padding: 12px 14px;
+  }
+
+  &.event-card .panel {
+    margin-top: 10px;
+  }
+
   /* header */
 
   header {

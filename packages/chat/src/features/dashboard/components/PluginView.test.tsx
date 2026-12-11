@@ -3,8 +3,15 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { useLayoutEffect } from 'react';
-import { render, screen } from '@testing-library/react';
-import { PluginsProvider, UDIChatProvider, useDataPackageStore } from '@/app/UDIChatContext';
+import { act, render, screen } from '@testing-library/react';
+import type { StoreApi } from 'zustand';
+import {
+  PluginsProvider,
+  UDIChatProvider,
+  useDashboardStore,
+  useDataPackageStore,
+} from '@/app/UDIChatContext';
+import type { DashboardState } from '../stores/dashboardStore';
 import type { UDIPlugin, UDIPluginProps } from '@/types/plugins';
 import { PluginView } from './PluginView';
 
@@ -28,12 +35,20 @@ function Ready() {
   return null;
 }
 
-function renderView(p: UDIPlugin | null, args: Record<string, unknown> = {}) {
+const grabbed = vi.fn<(store: StoreApi<DashboardState>) => void>();
+function GrabDashboard() {
+  grabbed(useDashboardStore());
+  return null;
+}
+const dashboard = () => grabbed.mock.calls.at(-1)![0];
+
+function renderView(p: UDIPlugin | null, args: Record<string, unknown> = {}, readOnly = false) {
   return render(
-    <UDIChatProvider>
+    <UDIChatProvider readOnly={readOnly}>
       <Ready />
+      <GrabDashboard />
       <PluginsProvider plugins={p ? [p] : []}>
-        <PluginView card={{ tool: 'chronicle_timeline', args }} />
+        <PluginView cardKey="k" card={{ tool: 'chronicle_timeline', args }} />
       </PluginsProvider>
     </UDIChatProvider>,
   );
@@ -59,6 +74,68 @@ describe('PluginView', () => {
     expect(await props.query({ source: 'Patient' })).toEqual([{ research_id: 'C1' }]);
     expect(props.filters).toEqual([]);
     expect(typeof props.onFilter).toBe('function');
+  });
+
+  it('opens a chart-sized card after its own, once per tool and arguments', async () => {
+    const seen = vi.fn<(p: UDIPluginProps) => void>();
+    const View = (p: UDIPluginProps) => {
+      seen(p);
+      return <p>ready</p>;
+    };
+    const props = () => seen.mock.calls.at(-1)![0];
+    const twoTools: UDIPlugin = {
+      ...plugin(View),
+      tools: [
+        ...plugin(View).tools,
+        { name: 'chronicle_event', description: 'x', parameters: { type: 'object' }, agent: false },
+      ],
+    };
+    renderView(twoTools);
+    await screen.findByText('ready');
+    act(() => {
+      dashboard().getState().addPluginCard('first', { tool: 'chronicle_timeline', args: {} });
+      dashboard()
+        .getState()
+        .addPluginCard('k', { tool: 'chronicle_timeline', args: { view: 'km' } });
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    act(() => {
+      props().openCard!(
+        'chronicle_event',
+        { patient_id: 'C1', event: 'surgery:abc' },
+        'C1 · Surgery',
+      );
+      props().openCard!('chronicle_event', { patient_id: 'C1', event: 'surgery:abc' });
+      props().openCard!('other_plugin_tool', {});
+    });
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+    const { pluginCards, layout, jumpToVisualization } = dashboard().getState();
+    const opened = [...pluginCards].filter(([, c]) => c.tool === 'chronicle_event');
+    expect(opened).toHaveLength(1);
+    const [key, card] = opened[0];
+    expect(card).toEqual({
+      tool: 'chronicle_event',
+      args: { patient_id: 'C1', event: 'surgery:abc' },
+      title: 'C1 · Surgery',
+      size: 'chart',
+    });
+    // Placed right after the card that opened it; the second call jumped to it.
+    const order = [...layout.items].sort((a, b) => a.y - b.y || a.x - b.x).map((it) => it.i);
+    expect(order.indexOf(key)).toBe(order.indexOf('k') + 1);
+    expect(jumpToVisualization?.key).toBe(key);
+  });
+
+  it('offers no openCard when the chat is read-only', async () => {
+    const seen = vi.fn<(p: UDIPluginProps) => void>();
+    const View = (p: UDIPluginProps) => {
+      seen(p);
+      return <p>ready</p>;
+    };
+    const props = () => seen.mock.calls.at(-1)![0];
+    renderView(plugin(View), {}, true);
+    await screen.findByText('ready');
+    expect(props().openCard).toBeUndefined();
   });
 
   it('keeps a failing plugin inside its card', async () => {

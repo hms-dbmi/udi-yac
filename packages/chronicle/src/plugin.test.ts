@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { ANCHORS } from './story/multi';
-import { CHRONICLE_TOOL, chroniclePlugin, readTables } from './plugin';
+import { CHRONICLE_TOOL, EVENT_TOOL, chroniclePlugin, readTables } from './plugin';
 
 describe('chroniclePlugin', () => {
   it('is a view of patients', () => {
     expect(chroniclePlugin).toMatchObject({ id: 'chronicle', subject: 'Patient' });
-    expect(chroniclePlugin.tools).toEqual([CHRONICLE_TOOL]);
+    expect(chroniclePlugin.tools).toEqual([CHRONICLE_TOOL, EVENT_TOOL]);
+  });
+
+  it('keeps the event card from the agent, which cannot know an event key', () => {
+    expect(EVENT_TOOL.agent).toBe(false);
+    expect(EVENT_TOOL.name).toMatch(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/);
+    expect(EVENT_TOOL.parameters.type).toBe('object');
   });
 
   it('declares a tool the agent accepts', () => {

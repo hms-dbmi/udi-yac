@@ -28,6 +28,12 @@ export interface UDIPluginTool {
    * cohort per group before rendering, so the plugin never splits by itself.
    */
   split?: boolean;
+  /**
+   * `false`: never offered to the agent. The plugin opens the view itself,
+   * through `openCard` (e.g. a detail card for something clicked in another
+   * view), so its arguments may be ones the model couldn't know.
+   */
+  agent?: boolean;
 }
 
 /** One cohort a plugin view shows: the subject keys in one group. */
@@ -97,6 +103,14 @@ export interface UDIPluginProps {
    * as in `query`; a column the package lacks is ignored.
    */
   onFilter: (entity: string, field: string, keep: UDIPluginFilterValue | null) => void;
+  /**
+   * Open another card for one of this plugin's tools, chart-sized, right
+   * after this one, titled `title` (default: the plugin's label). Opening
+   * the same tool and arguments again scrolls to the open card instead. It
+   * lasts like any card: it is saved with the session and closed by the
+   * reader. Absent when the chat is read-only.
+   */
+  openCard?: (tool: string, args: Record<string, unknown>, title?: string) => void;
 }
 
 /**

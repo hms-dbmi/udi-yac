@@ -177,9 +177,9 @@ export function packRowMajor(
 }
 
 /**
- * Insert a new item at the front of the row-major order and re-pack. A new
- * item far taller than the cards it would join gets a row of its own
- * (`widenTallItems`).
+ * Insert a new item at the front of the row-major order (or right after the
+ * item keyed `after`, when it is there) and re-pack. A new item far taller
+ * than the cards it would join gets a row of its own (`widenTallItems`).
  *
  * Example with `cols=2`:
  *   existing = [A@(0,0,1,9), B@(1,0,1,9)]
@@ -190,7 +190,10 @@ export function repackRowMajor(
   existing: readonly LayoutItem[],
   newItem: LayoutItem,
   cols: number,
+  after?: string,
 ): Layout {
   const sorted = sortRowMajor(existing).filter((it) => it.i !== newItem.i);
-  return packAllRowMajor(widenTallItems([newItem, ...sorted], cols, new Set([newItem.i])), cols);
+  const at = after ? sorted.findIndex((it) => it.i === after) + 1 : 0;
+  sorted.splice(at, 0, newItem);
+  return packAllRowMajor(widenTallItems(sorted, cols, new Set([newItem.i])), cols);
 }

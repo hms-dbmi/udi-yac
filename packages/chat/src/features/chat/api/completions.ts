@@ -49,6 +49,7 @@ function constructQueryBody(
   pluginTools?: readonly UDIPluginTool[],
   tabs?: boolean,
 ) {
+  const agentTools = pluginTools?.filter((t) => t.agent !== false) ?? [];
   const processed = structuredClone(messages).map((msg) => {
     if (msg.role === 'user' && msg.tool_calls?.length) {
       const yamlParts = msg.tool_calls.map((call) => {
@@ -70,9 +71,9 @@ function constructQueryBody(
     ...(issueReporting ? { issueReporting: true } : {}),
     ...(tabs ? { tabs: true } : {}),
     // Only the fields the agent reads, so no key a plugin adds reaches it.
-    ...(pluginTools?.length
+    ...(agentTools.length
       ? {
-          pluginTools: pluginTools.map(({ name, description, parameters, split }) => ({
+          pluginTools: agentTools.map(({ name, description, parameters, split }) => ({
             name,
             description,
             parameters,
