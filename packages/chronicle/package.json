@@ -1,30 +1,70 @@
 {
-  "name": "yac-chronicle",
+  "name": "udi-chronicle",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
-  "description": "Chronicle — single- and multi-patient clinical storyline over a normalized clinical-event layer",
-  "engines": {
-    "node": ">=20"
+  "description": "Chronicle: single- and multi-patient clinical storylines over a normalized clinical-event layer",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hms-dbmi/udi-yac.git",
+    "directory": "packages/chronicle"
   },
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./dist/udi-chronicle.js",
+  "module": "./dist/udi-chronicle.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/udi-chronicle.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "sync-data": "node ../../scripts/copy-sample-data.mjs public/data",
+    "dev": "pnpm run sync-data && vite",
+    "build:lib": "tsc -b && vite build --mode lib",
+    "typecheck": "tsc -b --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "preview": "vite preview"
   },
-  "dependencies": {
-    "papaparse": "^5.4.1",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "roughjs": "^4.6.6"
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx,json,css,md,html,yaml,yml}": "prettier --write"
+  },
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@microsoft/api-extractor": "^7.60.1",
+    "@types/node": "^24.19.1",
     "@types/papaparse": "^5.3.15",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "@vitejs/plugin-react": "^4.3.4",
-    "typescript": "^5.7.0",
-    "vite": "^6.0.0"
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.14.0",
+    "papaparse": "^5.4.1",
+    "prettier": "^3.10.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "roughjs": "^4.6.6",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.73.0",
+    "vite": "^8.3.8",
+    "vite-plugin-dts": "^5.1.2",
+    "vitest": "^5.1.1"
   }
 }
