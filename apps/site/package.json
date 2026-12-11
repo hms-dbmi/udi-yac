@@ -26,6 +26,7 @@
     "typedoc-plugin-markdown": "^4.14.1",
     "typescript": "~6.0.3",
     "udi-chronicle": "workspace:*",
+    "udi-vitessce": "workspace:*",
     "udi-toolkit": "workspace:*",
     "udi-yac": "workspace:*"
   },

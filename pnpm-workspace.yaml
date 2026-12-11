@@ -2,13 +2,18 @@ packages:
   - packages/chat
   - packages/grammar
   - packages/chronicle
+  - packages/vitessce
   - apps/template-studio
   - apps/site
 
 # merged from packages/chat/pnpm-workspace.yaml
 allowBuilds:
+  "@danmarshall/deckgl-typings": false
   "@parcel/watcher": true
+  core-js: false
+  core-js-pure: false
   esbuild: true
+  msgpackr-extract: false
   msw: true
   sharp: true
   vue-demi: true
@@ -17,6 +22,9 @@ minimumReleaseAgeExclude:
 
 # translated from yarn `resolutions` in udi-grammar (union of app + udi-toolkit package.json)
 overrides:
+  # neuroglancer (via vitessce) asks for ikonate from a git commit, which pnpm's
+  # blockExoticSubdeps refuses; the registry release instead.
+  neuroglancer>ikonate: 1.1.1
   flatted: 3.4.2
   node-forge: 1.4.0
   express: 4.22.3

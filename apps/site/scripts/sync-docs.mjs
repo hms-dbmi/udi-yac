@@ -27,6 +27,7 @@ const PAGES = [
   ['sample-data/readme.md', 'integrate/data-packages', 'Data package format'],
   ['packages/grammar/README.md', 'integrate/toolkit', 'Grammar toolkit (udi-toolkit)'],
   ['packages/chronicle/README.md', 'integrate/chronicle', 'Patient timelines (udi-chronicle)'],
+  ['packages/vitessce/README.md', 'integrate/vitessce', 'Vitessce datasets (udi-vitessce)'],
   [
     'packages/grammar-py/README.md',
     'integrate/grammar-py',

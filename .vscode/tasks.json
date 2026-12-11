@@ -70,6 +70,15 @@
       "presentation": { "group": "dev", "panel": "dedicated" }
     },
     {
+      "label": "Dev: vitessce",
+      "detail": "Vitessce plugin dev harness: Vitessce's demo plus HuBMAP datasets (http://localhost:5185)",
+      "type": "shell",
+      "command": "pnpm --filter udi-vitessce dev",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "group": "dev", "panel": "dedicated" }
+    },
+    {
       "label": "Dev: storybook",
       "detail": "udi-toolkit Storybook (http://localhost:6006)",
       "type": "shell",

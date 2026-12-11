@@ -1,14 +1,20 @@
 import { useEffect, useState } from 'react';
 import { UDIChat, type UDIPlugin } from 'udi-yac';
 import { chroniclePlugin } from 'udi-chronicle';
+import { createVitesscePlugin, hubmapVitessce } from 'udi-vitessce';
 import catalog from '../../../../sample-data/catalog.json';
 import { searchFor, selectFromSearch, type CatalogPackage } from '../lib/catalog';
 
 const PACKAGES: CatalogPackage[] = catalog.packages;
-// Typed, so a typecheck of this file is where chronicle's structural plugin
-// type is held to udi-yac's (tsconfig.plugins.json, run by ci-site.yml).
+// Typed, so a typecheck of this file is where the plugins' structural types
+// are held to udi-yac's (tsconfig.plugins.json, run by ci-site.yml).
 // Module level: `plugins` wants a stable array.
-const CHRONICLE: readonly UDIPlugin[] = [chroniclePlugin];
+const PLUGINS: Record<string, readonly UDIPlugin[]> = {
+  // Chronicle reads the PCX tables by their pcx entity names.
+  pcx: [chroniclePlugin],
+  // Vitessce configs come from the HuBMAP portal, which admits any origin.
+  hubmap: [createVitesscePlugin(hubmapVitessce())],
+};
 const BASE = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 
 const env = import.meta.env;
@@ -81,8 +87,7 @@ export default function AppShell() {
             readOnly={initialSession !== undefined}
             savedSessionsKey={pkg.id}
             issueReporting={bool(env.VITE_UDI_ISSUE_REPORTING, false)}
-            // Chronicle reads the PCX tables by their pcx entity names.
-            plugins={pkg.id === 'pcx' ? CHRONICLE : undefined}
+            plugins={PLUGINS[pkg.id]}
           />
         </main>
       )}

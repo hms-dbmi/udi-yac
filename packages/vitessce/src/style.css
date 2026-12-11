@@ -1,0 +1,115 @@
+/* Every rule sits under .udi-vitessce: the view renders inside a host page. */
+.udi-vitessce {
+  display: flex;
+  height: 100%;
+  min-height: 420px;
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+  color: #111820;
+
+  .list {
+    display: flex;
+    flex-direction: column;
+    width: 260px;
+    flex: none;
+    border-right: 1px solid #e2e5e9;
+  }
+
+  .list input {
+    margin: 8px;
+    padding: 6px 8px;
+    border: 1px solid #d0d4d9;
+    border-radius: 6px;
+    font: inherit;
+  }
+
+  .list ul {
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    list-style: none;
+  }
+
+  .list li button {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 6px 10px;
+    border: 0;
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .list li button span + span {
+    color: #5b6470;
+    font-size: 12px;
+  }
+
+  .list li button:hover {
+    background: #f2f4f6;
+  }
+
+  .list li button[aria-pressed='true'] {
+    background: #e6f0ff;
+  }
+
+  .note {
+    margin: 8px 10px;
+    color: #5b6470;
+  }
+
+  .preview {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .preview header {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 6px 10px;
+    border-bottom: 1px solid #e2e5e9;
+    font-weight: 600;
+  }
+
+  .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #1a5fd0;
+    font: inherit;
+    font-weight: 400;
+    cursor: pointer;
+  }
+
+  .banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 6px 10px;
+    background: #fff6e0;
+    border-bottom: 1px solid #f0d78c;
+  }
+
+  .banner button {
+    margin-left: auto;
+    border: 0;
+    background: none;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+}
