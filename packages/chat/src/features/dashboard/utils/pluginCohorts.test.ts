@@ -118,6 +118,26 @@ describe('pluginQuery', () => {
     expect(options).toEqual({ displayDataOnly: true, scope: 'tab-1', rowCap: PLUGIN_ROW_CAP });
   });
 
+  it("keeps a filter on the subject's own table", async () => {
+    queryData.mockReset().mockResolvedValueOnce(rows([{ research_id: 'a' }]));
+    const s = stores();
+    s.dataFilters.getState().setFilter('col:Patient.research_id', {
+      dataSourceKey: 'Patient',
+      type: 'point',
+      selection: { research_id: ['a'] },
+    });
+    await pluginQuery(s, '', 'Patient', all, { source: ['Patient', 'Demographics'] });
+    const [spec] = queryData.mock.calls[0];
+    expect(spec.transformation.map((t: { in: string }) => t.in)).toEqual([
+      'Patient',
+      'Demographics',
+    ]);
+    expect(spec.transformation[0].filter.entityRelationship).toEqual({
+      originKey: 'research_id',
+      targetKey: 'research_id',
+    });
+  });
+
   it('fails rather than return part of a table the server cut', async () => {
     queryData.mockReset().mockResolvedValueOnce({
       ...rows([{ research_id: 'a' }]),
