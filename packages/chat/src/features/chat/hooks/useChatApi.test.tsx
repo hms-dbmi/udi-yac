@@ -13,6 +13,9 @@ import {
   useDashboardStore,
   useGlobalStore,
   useMemoryBankStore,
+  TracingProvider,
+  useTraceRedacted,
+  useTracingChoice,
 } from '@/app/UDIChatContext';
 import type { UDIGrammar } from 'udi-toolkit/react';
 import { useChatApi } from './useChatApi';
@@ -168,5 +171,98 @@ describe('useChatApi after the conversation changes mid-request', () => {
     expect(conversation.getState().sessionUsage.requests).toBe(0);
     expect(result.current.api.error).toBeNull();
     expect(result.current.api.isLoading).toBe(false);
+  });
+});
+
+/**
+ * A redaction the agent did not confirm (an older agent, or a proxy that
+ * dropped the header) may have recorded the turn in full: the user is warned.
+ */
+describe('useChatApi trace redaction', () => {
+  it.each([
+    [true, 'redacted', false],
+    [true, 'off', false],
+    [true, null, true],
+    [true, 'full', true],
+    [false, null, false],
+  ])('redactTrace=%s with echo %s warns: %s', async (redactTrace, echo, warns) => {
+    stubFetch(
+      new Response('[]', {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(echo ? { 'X-Trace-Content': echo } : {}),
+        },
+      }),
+    );
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <UDIChatProvider>{children}</UDIChatProvider>
+    );
+    const { result } = renderHook(
+      () => ({
+        api: useChatApi({ apiBaseUrl: '/api/yac', redactTrace }),
+        conversation: useConversationStore(),
+      }),
+      { wrapper },
+    );
+
+    result.current.conversation.getState().addMessage({ role: 'user', content: 'hi' });
+    await act(() => result.current.api.retryLastUserMessage());
+
+    expect(result.current.api.redactionUnconfirmed).toBe(warns);
+  });
+});
+
+/** `tracing: 'ask'`: nothing is shared before the user agrees. */
+describe('useTraceRedacted', () => {
+  afterEach(() => localStorage.clear());
+
+  it('redacts in ask mode until the user chooses to share', () => {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <UDIChatProvider>
+        <TracingProvider value={{ mode: 'ask' }}>{children}</TracingProvider>
+      </UDIChatProvider>
+    );
+    const { result } = renderHook(
+      () => ({ redacted: useTraceRedacted(), global: useGlobalStore() }),
+      { wrapper },
+    );
+
+    expect(result.current.redacted).toBe(true);
+    act(() => result.current.global.getState().setTracingPreference('full'));
+    expect(result.current.redacted).toBe(false);
+  });
+});
+
+/**
+ * A host with `onTracingChange` keeps the answer itself: `tracing` carries it,
+ * and this browser's stored answer is ignored.
+ */
+describe('useTracingChoice with a listening host', () => {
+  afterEach(() => localStorage.clear());
+
+  it.each([
+    ['ask', null, true],
+    ['redacted', 'redacted', true],
+    ['full', 'full', false],
+  ] as const)('tracing=%s is the answer %s, redacted: %s', (mode, answer, redacted) => {
+    localStorage.setItem('udi-yac:tracing', 'full');
+    const onChange = vi.fn();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <UDIChatProvider>
+        <TracingProvider value={{ mode, onChange }}>{children}</TracingProvider>
+      </UDIChatProvider>
+    );
+    const { result } = renderHook(
+      () => ({ choice: useTracingChoice(), redacted: useTraceRedacted() }),
+      { wrapper },
+    );
+
+    expect(result.current.choice.asks).toBe(true);
+    expect(result.current.choice.answer).toBe(answer);
+    expect(result.current.redacted).toBe(redacted);
+    act(() => result.current.choice.choose('redacted'));
+    expect(onChange).toHaveBeenCalledWith('redacted');
+    expect(localStorage.getItem('udi-yac:tracing')).toBe('full');
   });
 });

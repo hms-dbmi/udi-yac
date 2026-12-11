@@ -109,6 +109,31 @@ def _usage_headers(usage: Usage, model: str) -> dict[str, str]:
     }
 
 
+def redacts_trace(header: str | None) -> bool:
+    """Whether an ``X-Trace-Content`` header asks for a redacted trace.
+
+    Absent or ``full`` records the turn in full; any other value redacts it,
+    so a typo fails closed.
+    """
+    return header is not None and header.strip().lower() != "full"
+
+
+def _trace_header(agent, redact_trace: bool) -> dict[str, str]:
+    """``X-Trace-Content``: what LangFuse recorded of the turn.
+
+    ``off`` (no LangFuse), ``redacted`` or ``full``. The chat checks it to tell
+    whether a request to redact was honored; an older agent, or a proxy that
+    drops the request header, would otherwise record the turn in full silently.
+    """
+    if not agent.langfuse_enabled:
+        mode = "off"
+    elif redact_trace or agent.langfuse_redact_content:
+        mode = "redacted"
+    else:
+        mode = "full"
+    return {"X-Trace-Content": mode}
+
+
 def _check_key(agent, openai_api_key: str | None) -> None:
     """Refuse a request the agent cannot serve, before any prompt goes out."""
     if openai_api_key and agent.use_bedrock:
@@ -193,6 +218,7 @@ def completions(
     openai_api_key: str | None = None,
     session_id: str | None = None,
     budget_check: Callable[[Usage], str | None] | None = None,
+    redact_trace: bool = False,
 ) -> tuple[list[dict], dict[str, str]]:
     """Run one conversation turn.
 
@@ -214,10 +240,12 @@ def completions(
         budget_check: Called with the turn's ``Usage`` before each LLM call;
             returns a message to refuse with, or ``None`` (see
             ``Orchestrator.run``). Skipped for a caller's own key.
+        redact_trace: Record the turn in LangFuse without its content (the
+            ``X-Trace-Content`` header, read with ``redacts_trace``).
 
     Returns:
         ``(tool_calls, headers)``: the response body, and the ``X-Usage-*``
-        headers to send with it.
+        and ``X-Trace-Content`` headers to send with it.
 
     Raises:
         EndpointError: ``bad_request`` (422), ``no_openai_key`` (401),
@@ -258,10 +286,14 @@ def completions(
             filters=request.filters,
             issue_reporting=request.issueReporting and agent.langfuse_enabled,
             dashboard=request.dashboard,
+            redact_trace=redact_trace,
         )
     except BudgetExceededError as exc:
         rebuff = build_rebuff_toolcall(exc.message, reason="budget_exceeded")
-        return [rebuff], _usage_headers(exc.usage, agent.gpt_model_name)
+        return [rebuff], {
+            **_usage_headers(exc.usage, agent.gpt_model_name),
+            **_trace_header(agent, redact_trace),
+        }
     except OpenAIError as exc:
         raise _llm_error(
             exc, caller_key=bool(openai_api_key), bedrock=agent.use_bedrock
@@ -274,7 +306,10 @@ def completions(
         len(result.tool_calls),
         [tool_call.get("name", "unknown") for tool_call in result.tool_calls],
     )
-    return result.tool_calls, _usage_headers(result.usage, model or agent.gpt_model_name)
+    return result.tool_calls, {
+        **_usage_headers(result.usage, model or agent.gpt_model_name),
+        **_trace_header(agent, redact_trace),
+    }
 
 
 def vis_instantiate(body: dict | YACVisInstantiateRequest) -> dict:
@@ -535,6 +570,8 @@ def _notify_issue_report(
     lines += [f">{_slack_escape(line)}" for line in report.description.splitlines()]
     if report.contact:
         lines.append(f"Contact: {_slack_escape(report.contact)}")
+    if report.session is None:
+        lines.append("Session not included.")
     links = []
     if session_url:
         links.append(f"<{session_url}|Open the conversation in LangFuse>")
@@ -548,6 +585,7 @@ def _notify_issue_report(
             "description": report.description,
             "contact": report.contact,
             "source": report.source,
+            "sessionIncluded": report.session is not None,
             "traceId": trace_id,
             "traceUrl": trace_url,
             "sessionId": session_id,
@@ -585,7 +623,9 @@ def issue_report(
     The logic of ``POST /v1/yac/issue_report``. The report is filed under the
     conversation's LangFuse session, next to the traces of the turns being
     reported. Without LangFuse there is nowhere to put it, so it is refused
-    rather than accepted and dropped.
+    rather than accepted and dropped. The session export is optional: a user
+    who keeps their conversations out of LangFuse sends it only if they choose
+    to. A report is never redacted.
 
     Args:
         agent: The ``UDIAgent`` whose LangFuse records the report.
@@ -626,10 +666,11 @@ def issue_report(
     # Sizes only: the note, contact and session are the user's words and data.
     logger.info(
         "Received /v1/yac/issue_report (source=%s, byte_count=%d, "
-        "has_contact=%s, has_conversation_id=%s)",
+        "has_contact=%s, has_session=%s, has_conversation_id=%s)",
         report.source,
         size,
         report.contact is not None,
+        report.session is not None,
         session_id is not None,
     )
     trace_id = agent.record_issue_report(

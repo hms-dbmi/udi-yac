@@ -2,9 +2,12 @@ import type { ReactNode } from 'react';
 import type { RecordUrlFn, UDIPalette } from 'udi-toolkit/react';
 import type { DataPackage, DataFieldDomain } from '@/types/dataPackage';
 import type { DownloadAction, EntityIconMap, FilterMode, UDIFilter } from '@/features/dashboard';
-import type { ReadOnlyOption } from '@/stores/globalStore';
+import type { ReadOnlyOption, TracingPreference } from '@/stores/globalStore';
 
-export type { FilterMode, ReadOnlyOption, UDIFilter };
+export type { FilterMode, ReadOnlyOption, TracingPreference, UDIFilter };
+
+/** What the agent's LangFuse records of the conversation: see {@link UDIChatConfig.tracing}. */
+export type TracingMode = 'full' | 'redacted' | 'ask';
 
 /** The subjects every filter in place leaves: see {@link UDIChatConfig.cohort}. */
 export interface UDICohort {
@@ -266,6 +269,42 @@ export interface UDIChatConfig {
    * configured (without it the agent refuses reports, and never offers one).
    */
   issueReporting?: boolean;
+  /**
+   * What the agent's LangFuse records of each conversation turn.
+   *
+   * - `'full'` (default): everything, as before this option existed.
+   * - `'redacted'`: usage, cost and timings only. Every request carries
+   *   `X-Trace-Content: redacted`, and the agent records a placeholder in
+   *   place of the prompts, messages and model outputs. The session still
+   *   counts toward the deployment's usage figures. The Report an issue form
+   *   then includes the session only when the user ticks its checkbox.
+   * - `'ask'`: the user chooses. A dialog asks on first load (not while
+   *   read-only) and until they answer; closing it without an answer asks
+   *   again on the next load. Until they answer, requests are redacted. The
+   *   answer is kept in this origin's `localStorage` (`udi-yac:tracing`), and
+   *   the user changes it from Privacy preferences in the Session menu. A host
+   *   that keeps the answer itself, per user, sets
+   *   {@link UDIChatConfig.onTracingChange} instead.
+   *
+   * Needs an agent that honors the header (udiagent with redacted traces). The
+   * agent confirms it on every response; when it does not (an older agent, or
+   * a proxy that drops the header), the chat warns the user that the
+   * conversation may be recorded in full.
+   */
+  tracing?: TracingMode;
+  /**
+   * Called with the user's answer when they choose in the privacy dialog:
+   * `'full'` to share their conversations, `'redacted'` not to.
+   *
+   * Setting it makes the host the keeper of that answer, for hosts that store
+   * it per user rather than per browser. {@link UDIChatConfig.tracing} then
+   * carries the answer: `'ask'` while the user has none, which opens the
+   * dialog, else `'full'` or `'redacted'`. The chat neither reads nor writes
+   * `localStorage`, and Privacy preferences stays in the Session menu so the
+   * user can change their answer. Pass the answer back as `tracing`; until the
+   * host does, the conversation stays redacted.
+   */
+  onTracingChange?: (preference: TracingPreference) => void;
   className?: string;
   style?: React.CSSProperties;
 }

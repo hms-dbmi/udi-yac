@@ -10,9 +10,12 @@ interface Props {
   /**
    * Where to send a crash report, when the host switched issue reporting on.
    * Passed in rather than read from context: this boundary sits outside every
-   * provider.
+   * provider. `isTraceRedacted` is read when the report form opens, so it sees
+   * a preference changed after this boundary last rendered.
    */
-  issueReport?: { apiBaseUrl: string; authToken?: string | undefined } | undefined;
+  issueReport?:
+    | { apiBaseUrl: string; authToken?: string | undefined; isTraceRedacted: () => boolean }
+    | undefined;
 }
 
 interface State {
@@ -58,9 +61,10 @@ export class ErrorBoundary extends Component<Props, State> {
     this.setState({ error: null, errorInfo: null, reporting: false });
   };
 
-  private buildCrashPayload() {
+  /** The crash's `error` block, with the session export unless left out. */
+  private buildCrashPayload(includeConversation = true) {
     const { error, errorInfo } = this.state;
-    const session = captureCurrentSession();
+    const session = includeConversation ? captureCurrentSession() : null;
     // The exported file is a superset of a regular session export — Import
     // session will accept it (it just ignores the extra `error` block) so
     // the bug report doubles as a reproduction artifact.
@@ -125,7 +129,8 @@ export class ErrorBoundary extends Component<Props, State> {
               apiConfig={issueReport}
               draft={this.state.error.message}
               source="crash"
-              getSession={() => this.buildCrashPayload()}
+              traceRedacted={issueReport.isTraceRedacted()}
+              getSession={(includeConversation) => this.buildCrashPayload(includeConversation)}
               getConversationId={currentConversationId}
               onDone={() => this.setState({ reporting: false })}
             />

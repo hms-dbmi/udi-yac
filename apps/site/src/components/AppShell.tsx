@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { UDIChat } from 'udi-yac';
+import { UDIChat, type TracingMode } from 'udi-yac';
 import catalog from '../../../../sample-data/catalog.json';
 import { searchFor, selectFromSearch, type CatalogPackage } from '../lib/catalog';
 
@@ -76,6 +76,8 @@ export default function AppShell() {
             readOnly={initialSession !== undefined}
             savedSessionsKey={pkg.id}
             issueReporting={bool(env.VITE_UDI_ISSUE_REPORTING, false)}
+            // validateConfig rejects a value that is not a mode.
+            tracing={(env.VITE_UDI_TRACING?.trim() || undefined) as TracingMode | undefined}
           />
         </main>
       )}

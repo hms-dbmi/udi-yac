@@ -56,6 +56,7 @@ export function ChatPanel({
     cancelQueuedMessage,
     isLoading,
     error,
+    redactionUnconfirmed,
   } = useChatApi(config, {
     onQuotaRebuff,
     onNormalResponse,
@@ -141,6 +142,14 @@ export function ChatPanel({
       {error && (
         <div className="udi:px-3 udi:py-1">
           <p className="udi:text-xs udi:text-destructive">{error}</p>
+        </div>
+      )}
+      {redactionUnconfirmed && (
+        <div className="udi:px-3 udi:py-1">
+          <p role="status" className="udi:text-xs udi:text-destructive">
+            This server did not confirm that it keeps your conversation private. Your conversation
+            may be shared with developers in full.
+          </p>
         </div>
       )}
       {!dataReady && (

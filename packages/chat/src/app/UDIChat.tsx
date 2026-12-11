@@ -20,6 +20,9 @@ import {
   MascotProvider,
   ApiConfigProvider,
   IssueReportingProvider,
+  TracingProvider,
+  useTraceRedacted,
+  useTracingChoice,
   SplashMessagesProvider,
   TrackerProvider,
   useConversation,
@@ -53,6 +56,7 @@ import type { UDIGrammar, UDIPalette } from 'udi-toolkit/react';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
 import { DashboardPanel } from '@/features/dashboard/components/DashboardPanel';
 import { ConversationList } from '@/features/chat/components/ConversationList';
+import { PrivacyPreferencesDialog } from '@/features/chat/components/PrivacyPreferencesDialog';
 import { useApiKey } from '@/features/chat/hooks/useApiKey';
 import { ErrorBoundary } from './ErrorBoundary';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -61,7 +65,7 @@ import { ChatRootProvider } from '@/lib/chatRoot';
 import type { QueryConfig } from '@/features/chat/api/completions';
 import { validateConfig } from '@/app/validateConfig';
 import type { UDIChatConfig, UDICohort } from './UDIChatConfig';
-import { selectFontScale } from '@/stores/globalStore';
+import { isTraceRedacted, readTracingPreference, selectFontScale } from '@/stores/globalStore';
 
 export type { UDIChatConfig };
 
@@ -98,6 +102,8 @@ function UDIChatInner({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const apiKey = useApiKey({ requireApiKey: requireApiKey === true, allowApiKey });
   const trackEvent = useTracker();
+  const redactTrace = useTraceRedacted();
+  const tracingChoice = useTracingChoice();
   const readOnly = useGlobal((s) => s.readOnly);
   const readOnlyLocked = useGlobal((s) => s.readOnlyLocked);
   const loadingPhase = useDataPackage((s) => s.loadingPhase);
@@ -433,6 +439,7 @@ function UDIChatInner({
     model,
     openAiKey: apiKey.openAiKey ?? undefined,
     issueReporting: issueReporting === true,
+    redactTrace,
   };
 
   return (
@@ -524,6 +531,7 @@ function UDIChatInner({
         {readOnly && !readOnlyLocked && <ExploreDataButton onClick={exitReadOnly} />}
       </div>
       {issueReporting && <IssueReportDialog />}
+      {tracingChoice.asks && <PrivacyPreferencesDialog />}
     </div>
   );
 }
@@ -652,6 +660,10 @@ function UDIChatValidated(props: UDIChatConfig) {
   // scoped design tokens live) instead of to document.body, and so the
   // dashboard's drag state can be scoped to us rather than the host page.
   const rootRef = useRef<HTMLDivElement>(null);
+  const tracing = useMemo(
+    () => ({ mode: props.tracing ?? 'full', onChange: props.onTracingChange }),
+    [props.tracing, props.onTracingChange],
+  );
   // Charts and tables render inside `.udi-yac` but are drawn by Vega and
   // ag-grid, neither of which can see our CSS — so the theme has to be handed
   // to them as colors. `props.palette` still wins per channel.
@@ -666,26 +678,28 @@ function UDIChatValidated(props: UDIChatConfig) {
         >
           <ApiConfigProvider apiBaseUrl={props.apiBaseUrl} authToken={props.authToken}>
             <IssueReportingProvider value={props.issueReporting === true}>
-              <TrackerProvider onEvent={props.onEvent}>
-                <DownloadActionsProvider actions={props.downloadActions}>
-                  <DownloadButtonLabelProvider label={props.downloadButtonLabel}>
-                    <SavedSessionsKeyProvider storageKey={props.savedSessionsKey}>
-                      <EntityIconsProvider icons={props.entityIcons}>
-                        {/*
-                         * UDIToolkitProvider supersedes the previous local PaletteProvider:
-                         * it ships in udi-toolkit/react, sets palette on the React
-                         * Context that <UDIVis> already reads, and (optionally) auto-
-                         * loads a data package. We only use the palette half here —
-                         * the data package is still owned by dataPackageStore so the
-                         * existing rich state (loadingPhase, sourceFields, etc.) keeps
-                         * working unchanged.
-                         */}
-                        <ScaledRoot props={props} rootRef={rootRef} palette={themePalette} />
-                      </EntityIconsProvider>
-                    </SavedSessionsKeyProvider>
-                  </DownloadButtonLabelProvider>
-                </DownloadActionsProvider>
-              </TrackerProvider>
+              <TracingProvider value={tracing}>
+                <TrackerProvider onEvent={props.onEvent}>
+                  <DownloadActionsProvider actions={props.downloadActions}>
+                    <DownloadButtonLabelProvider label={props.downloadButtonLabel}>
+                      <SavedSessionsKeyProvider storageKey={props.savedSessionsKey}>
+                        <EntityIconsProvider icons={props.entityIcons}>
+                          {/*
+                           * UDIToolkitProvider supersedes the previous local PaletteProvider:
+                           * it ships in udi-toolkit/react, sets palette on the React
+                           * Context that <UDIVis> already reads, and (optionally) auto-
+                           * loads a data package. We only use the palette half here —
+                           * the data package is still owned by dataPackageStore so the
+                           * existing rich state (loadingPhase, sourceFields, etc.) keeps
+                           * working unchanged.
+                           */}
+                          <ScaledRoot props={props} rootRef={rootRef} palette={themePalette} />
+                        </EntityIconsProvider>
+                      </SavedSessionsKeyProvider>
+                    </DownloadButtonLabelProvider>
+                  </DownloadActionsProvider>
+                </TrackerProvider>
+              </TracingProvider>
             </IssueReportingProvider>
           </ApiConfigProvider>
         </UDIChatProvider>
@@ -701,7 +715,20 @@ export function UDIChat(props: UDIChatConfig) {
   const apiBaseUrl = props.apiBaseUrl?.replace(/\/+$/, '');
   return (
     <ErrorBoundary
-      issueReport={props.issueReporting ? { apiBaseUrl, authToken: props.authToken } : undefined}
+      issueReport={
+        props.issueReporting
+          ? {
+              apiBaseUrl,
+              authToken: props.authToken,
+              isTraceRedacted: () =>
+                isTraceRedacted(
+                  props.tracing,
+                  readTracingPreference(),
+                  props.onTracingChange !== undefined,
+                ),
+            }
+          : undefined
+      }
     >
       <UDIChatValidated {...props} apiBaseUrl={apiBaseUrl} />
     </ErrorBoundary>

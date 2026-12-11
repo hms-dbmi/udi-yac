@@ -9,6 +9,8 @@ export interface QueryConfig {
   model?: string;
   /** Tell the agent it may offer an issue report (see `UDIChatConfig.issueReporting`). */
   issueReporting?: boolean;
+  /** Ask the agent to record the turn without its content (see `UDIChatConfig.tracing`). */
+  redactTrace?: boolean;
 }
 
 function toYaml(obj: unknown, indent = 0): string {
@@ -93,6 +95,12 @@ export interface Usage {
 export interface QueryResult {
   toolCalls: ToolCallResponse[];
   usage: Usage;
+  /**
+   * What the agent's LangFuse recorded of the turn (`X-Trace-Content`):
+   * `full`, `redacted` or `off`. `null` from an agent that predates the header,
+   * or through a proxy that drops it.
+   */
+  traceContent: string | null;
 }
 
 function parseUsage(headers: Headers): Usage {
@@ -146,6 +154,9 @@ export async function queryLLM(
   if (conversationId) {
     headers['X-Conversation-Id'] = conversationId;
   }
+  if (config.redactTrace) {
+    headers['X-Trace-Content'] = 'redacted';
+  }
 
   const response = await fetch(`${config.apiBaseUrl}/v1/yac/completions`, {
     method: 'POST',
@@ -159,5 +170,9 @@ export async function queryLLM(
   }
 
   const data = await response.json();
-  return { toolCalls: data as ToolCallResponse[], usage: parseUsage(response.headers) };
+  return {
+    toolCalls: data as ToolCallResponse[],
+    usage: parseUsage(response.headers),
+    traceContent: response.headers.get('X-Trace-Content'),
+  };
 }
