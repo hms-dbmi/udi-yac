@@ -129,6 +129,19 @@ export interface UDIPluginProps {
    * reader. Absent when the chat is read-only.
    */
   openCard?: (tool: string, args: Record<string, unknown>, title?: string) => void;
+  /**
+   * Replace this card's arguments (`split_by` is kept), so a saved session
+   * reopens the view as the reader left it: a selection, say. The new `args`
+   * come back as the prop. The agent's call in the chat keeps the arguments it
+   * was made with.
+   */
+  setArgs: (args: Record<string, unknown>) => void;
+  /**
+   * The card's tab is not on screen. A recently used tab stays mounted,
+   * hidden, so switching back is instant: release what is costly to hold
+   * meanwhile (WebGL contexts, say), and keep the rest.
+   */
+  hidden: boolean;
 }
 
 /**

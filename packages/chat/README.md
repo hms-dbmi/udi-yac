@@ -346,6 +346,10 @@ a new tab, when the agent opens one in the same reply). A plugin component (`UDI
   and arguments again scroll to the open card. The card is saved with the session like any other.
   Absent when the chat is read-only. A tool declared with `agent: false` is never sent to the
   agent, for views only the plugin opens.
+- **`setArgs(args)`**: replace the card's arguments, so a saved session reopens the view as the
+  reader left it (a selection, say). The agent's call keeps the arguments it was made with.
+- **`hidden`**: the card's tab is off screen. Recently used tabs stay mounted, hidden, so release
+  what is costly to hold meanwhile, such as WebGL contexts.
 
 Rules for a plugin package: render only scoped CSS (no resets, nothing on `:root`); take `react`
 as a peer dependency; import `udi-yac` for types only; and never import `udi-toolkit` at runtime,

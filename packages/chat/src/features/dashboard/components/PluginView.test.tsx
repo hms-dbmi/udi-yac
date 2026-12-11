@@ -7,10 +7,13 @@ import { act, render, screen } from '@testing-library/react';
 import type { StoreApi } from 'zustand';
 import {
   PluginsProvider,
+  TabStoresProvider,
   UDIChatProvider,
   useDashboardStore,
   useDataPackageStore,
+  useTabsStore,
 } from '@/app/UDIChatContext';
+import { MAIN_TAB_ID, type TabsState } from '../stores/tabsStore';
 import type { DashboardState } from '../stores/dashboardStore';
 import type { UDIPlugin, UDIPluginProps } from '@/types/plugins';
 import { PluginView } from './PluginView';
@@ -41,14 +44,22 @@ function GrabDashboard() {
   return null;
 }
 const dashboard = () => grabbed.mock.calls.at(-1)![0];
+const grabbedTabs = vi.fn<(store: StoreApi<TabsState>) => void>();
+function GrabTabs() {
+  grabbedTabs(useTabsStore());
+  return null;
+}
 
 function renderView(p: UDIPlugin | null, args: Record<string, unknown> = {}, readOnly = false) {
   return render(
     <UDIChatProvider readOnly={readOnly}>
       <Ready />
       <GrabDashboard />
+      <GrabTabs />
       <PluginsProvider plugins={p ? [p] : []}>
-        <PluginView cardKey="k" card={{ tool: 'chronicle_timeline', args }} />
+        <TabStoresProvider tabId={MAIN_TAB_ID}>
+          <PluginView cardKey="k" card={{ tool: 'chronicle_timeline', args }} />
+        </TabStoresProvider>
       </PluginsProvider>
     </UDIChatProvider>,
   );
@@ -136,6 +147,42 @@ describe('PluginView', () => {
     renderView(plugin(View), {}, true);
     await screen.findByText('ready');
     expect(props().openCard).toBeUndefined();
+  });
+
+  it("replaces the card's args, keeping split_by", async () => {
+    const seen = vi.fn<(p: UDIPluginProps) => void>();
+    const View = (p: UDIPluginProps) => {
+      seen(p);
+      return <p>ready</p>;
+    };
+    const split = { entity: 'Demographics', field: 'gender' };
+    renderView(plugin(View), { view: 'km', split_by: split });
+    await screen.findByText('ready');
+    act(() =>
+      dashboard()
+        .getState()
+        .addPluginCard('k', { tool: 'chronicle_timeline', args: { view: 'km', split_by: split } }),
+    );
+    act(() => seen.mock.calls.at(-1)![0].setArgs({ view: 'single', split_by: 'ignored' }));
+    expect(dashboard().getState().pluginCards.get('k')?.args).toEqual({
+      view: 'single',
+      split_by: split,
+    });
+  });
+
+  it('tells the view when its tab is off screen', async () => {
+    const seen = vi.fn<(p: UDIPluginProps) => void>();
+    const View = (p: UDIPluginProps) => {
+      seen(p);
+      return <p>ready</p>;
+    };
+    renderView(plugin(View));
+    await screen.findByText('ready');
+    expect(seen.mock.calls.at(-1)![0].hidden).toBe(false);
+    act(() => {
+      grabbedTabs.mock.calls.at(-1)![0].getState().addTab();
+    });
+    expect(seen.mock.calls.at(-1)![0].hidden).toBe(true);
   });
 
   it('keeps a failing plugin inside its card', async () => {

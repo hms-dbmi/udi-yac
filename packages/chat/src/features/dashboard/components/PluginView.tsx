@@ -9,6 +9,8 @@ import {
   useDataPackageStore,
   useGlobal,
   usePluginForTool,
+  useTabId,
+  useTabs,
   useTabScope,
 } from '@/app/UDIChatContext';
 import { Button } from '@/components/ui/button';
@@ -30,6 +32,7 @@ import {
 export function PluginView({ cardKey, card }: { cardKey: string; card: PluginCard }) {
   const plugin = usePluginForTool(card.tool);
   const readOnly = useGlobal((s) => s.readOnly);
+  const hidden = useTabs((s) => s.activeTabId) !== useTabId();
   const scope = useTabScope();
   const dashboardStore = useDashboardStore();
   const dataFiltersStore = useDataFiltersStore();
@@ -145,6 +148,19 @@ export function PluginView({ cardKey, card }: { cardKey: string; card: PluginCar
     },
     [plugin, dashboardStore, cardKey],
   );
+  const setArgs = useCallback(
+    (next: Record<string, unknown>) => {
+      const dashboard = dashboardStore.getState();
+      const split = dashboard.pluginCards.get(cardKey)?.args.split_by;
+      const rest = { ...next };
+      delete rest.split_by;
+      dashboard.setPluginCardArgs(
+        cardKey,
+        split === undefined ? rest : { ...rest, split_by: split },
+      );
+    },
+    [dashboardStore, cardKey],
+  );
   const args = useMemo(() => {
     const rest = { ...card.args };
     delete rest.split_by;
@@ -168,6 +184,8 @@ export function PluginView({ cardKey, card }: { cardKey: string; card: PluginCar
         filters={filters}
         onFilter={onFilter}
         {...(readOnly ? {} : { openCard })}
+        setArgs={setArgs}
+        hidden={hidden}
       />
     </PluginErrorBoundary>
   );

@@ -237,6 +237,8 @@ export interface DashboardState {
    * or right after the card keyed `after`.
    */
   addPluginCard: (key: string, card: PluginCard, after?: string) => void;
+  /** Replace a plugin card's arguments (no-op if `key` is no plugin card). */
+  setPluginCardArgs: (key: string, args: Record<string, unknown>) => void;
   clearAllVisualizations: () => void;
   setFilterAllNullValues: (value: boolean) => void;
   toggleTableView: (key: string) => void;
@@ -780,6 +782,13 @@ export function createDashboardStore() {
             after,
           ),
         };
+      }),
+
+    setPluginCardArgs: (key, args) =>
+      set((state) => {
+        const card = state.pluginCards.get(key);
+        if (!card) return state;
+        return { pluginCards: new Map(state.pluginCards).set(key, { ...card, args }) };
       }),
 
     clearAllVisualizations: () =>
