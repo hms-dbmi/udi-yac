@@ -61,6 +61,15 @@
       "presentation": { "group": "dev", "panel": "dedicated" }
     },
     {
+      "label": "Dev: chronicle",
+      "detail": "Chronicle patient-timeline dev harness on sample-data/pcx (http://localhost:5184)",
+      "type": "shell",
+      "command": "pnpm --filter udi-chronicle dev",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "group": "dev", "panel": "dedicated" }
+    },
+    {
       "label": "Dev: storybook",
       "detail": "udi-toolkit Storybook (http://localhost:6006)",
       "type": "shell",

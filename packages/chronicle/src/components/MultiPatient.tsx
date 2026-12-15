@@ -94,20 +94,27 @@ const POINT_COLOR: Partial<Record<EventType, string>> = {
 function ticksFor(d0: number, d1: number): { day: number; label: string }[] {
   const years = (d1 - d0) / DAYS_PER_YEAR;
   const step =
-    years <= 0.7 ? 30.44
-    : years <= 1.6 ? 91.31
-    : years <= 4 ? 182.6
-    : years <= 9 ? DAYS_PER_YEAR
-    : DAYS_PER_YEAR * 2;
+    years <= 0.7
+      ? 30.44
+      : years <= 1.6
+        ? 91.31
+        : years <= 4
+          ? 182.6
+          : years <= 9
+            ? DAYS_PER_YEAR
+            : DAYS_PER_YEAR * 2;
   const out: { day: number; label: string }[] = [];
   const from = Math.ceil(d0 / step) * step;
   for (let d = from; d <= d1 + 1; d += step) {
     const absDays = Math.abs(d);
     const label =
-      absDays < 1 ? '0'
-      : absDays < 45 ? `${d > 0 ? '+' : '−'}${Math.round(absDays / 30.44)}mo`
-      : absDays < DAYS_PER_YEAR * 1.5 ? `${d > 0 ? '+' : '−'}${Math.round(absDays / 30.44)}mo`
-      : `${d > 0 ? '+' : '−'}${(absDays / DAYS_PER_YEAR).toFixed(1)}y`;
+      absDays < 1
+        ? '0'
+        : absDays < 45
+          ? `${d > 0 ? '+' : '−'}${Math.round(absDays / 30.44)}mo`
+          : absDays < DAYS_PER_YEAR * 1.5
+            ? `${d > 0 ? '+' : '−'}${Math.round(absDays / 30.44)}mo`
+            : `${d > 0 ? '+' : '−'}${(absDays / DAYS_PER_YEAR).toFixed(1)}y`;
     out.push({ day: d, label });
   }
   return out;
@@ -133,7 +140,9 @@ export function MultiPatient({
   initialK,
   onOpenPatient,
 }: Props) {
-  const [filter, setFilter] = useState<CohortFilter>(initialFilter ?? { diagnosis: 'all', dataCohort: 'all' });
+  const [filter, setFilter] = useState<CohortFilter>(
+    initialFilter ?? { diagnosis: 'all', dataCohort: 'all' },
+  );
   const [rankBy, setRankBy] = useState<MetricId>(initialRankBy ?? 'gap_after_anchor');
   const [selectBy, setSelectBy] = useState<SelectBy>('spread');
   const [k, setK] = useState(initialK ?? (compact ? Math.max(1, profiles.length - 1) : 4));
@@ -151,7 +160,9 @@ export function MultiPatient({
   const roughLayerRef = useRef<SVGGElement | null>(null);
   const clipId = useId().replace(/:/g, '');
   const onFocusRef = useRef(onFocus);
-  onFocusRef.current = onFocus;
+  useLayoutEffect(() => {
+    onFocusRef.current = onFocus;
+  });
   const [width, setWidth] = useState(1100);
   useEffect(() => {
     const el = holder.current;
@@ -186,7 +197,12 @@ export function MultiPatient({
       return av - bv || a.profile.id.localeCompare(b.profile.id);
     });
   }, [compact, roster.rows, rankBy]);
-  useEffect(() => setSelectedId(focalId), [focalId]);
+  // a new focal patient becomes the selected row
+  const [selectedFor, setSelectedFor] = useState(focalId);
+  if (selectedFor !== focalId) {
+    setSelectedFor(focalId);
+    setSelectedId(focalId);
+  }
   const rosterKey = rows.map((r) => r.profile.id).join(',');
   useEffect(() => {
     onRoster?.(rosterKey ? rosterKey.split(',') : []);
@@ -274,13 +290,19 @@ export function MultiPatient({
       const y = yOf(selectedIdx);
       const h = heights[selectedIdx] ?? ROW_H;
       layer.appendChild(
-        pen.rectangle(GUTTER - 10, y - (compact ? 1 : 3), plotW + 20, h + (compact ? 2 : 6), base(`multi-row-select:${selectedRow.profile.id}`, {
-          fill: 'rgba(29, 78, 216, 0.02)',
-          stroke: MARKER,
-          strokeWidth: 1.5,
-          roughness: 1.6,
-          bowing: 1.2,
-        })),
+        pen.rectangle(
+          GUTTER - 10,
+          y - (compact ? 1 : 3),
+          plotW + 20,
+          h + (compact ? 2 : 6),
+          base(`multi-row-select:${selectedRow.profile.id}`, {
+            fill: 'rgba(29, 78, 216, 0.02)',
+            stroke: MARKER,
+            strokeWidth: 1.5,
+            roughness: 1.6,
+            bowing: 1.2,
+          }),
+        ),
       );
     }
 
@@ -307,15 +329,21 @@ export function MultiPatient({
         const w = Math.max(1, x1 - x0);
         const st = COURSE_STYLE[c.kind];
         rowGroup.appendChild(
-          pen.rectangle(x0, bandY, w, bandH, base(`rough-course:${p.id}:${c.id}`, {
-            fill: st.color,
-            fillStyle: st.fillStyle,
-            hachureAngle: st.hachureAngle,
-            hachureGap: st.hachureGap,
-            stroke: st.color,
-            strokeWidth: 1.1,
-            roughness: 1.1,
-          })),
+          pen.rectangle(
+            x0,
+            bandY,
+            w,
+            bandH,
+            base(`rough-course:${p.id}:${c.id}`, {
+              fill: st.color,
+              fillStyle: st.fillStyle,
+              hachureAngle: st.hachureAngle,
+              hachureGap: st.hachureGap,
+              stroke: st.color,
+              strokeWidth: 1.1,
+              roughness: 1.1,
+            }),
+          ),
         );
       });
 
@@ -324,15 +352,21 @@ export function MultiPatient({
         const x1 = clampX(xOfD(rel(s.end)));
         const yy = y + (s.kind === 'radiation' ? g.rtDy : g.txDy);
         rowGroup.appendChild(
-          pen.rectangle(x0, yy, Math.max(1.5, x1 - x0), g.spanH, base(`rough-span:${p.id}:${si}`, {
-            fill: s.kind === 'radiation' ? RT : TX,
-            fillStyle: s.kind === 'radiation' ? 'zigzag' : 'hachure',
-            hachureAngle: s.kind === 'radiation' ? 60 : -41,
-            hachureGap: 4,
-            stroke: s.kind === 'radiation' ? RT : TX,
-            strokeWidth: 1,
-            roughness: 1.2,
-          })),
+          pen.rectangle(
+            x0,
+            yy,
+            Math.max(1.5, x1 - x0),
+            g.spanH,
+            base(`rough-span:${p.id}:${si}`, {
+              fill: s.kind === 'radiation' ? RT : TX,
+              fillStyle: s.kind === 'radiation' ? 'zigzag' : 'hachure',
+              hachureAngle: s.kind === 'radiation' ? 60 : -41,
+              hachureGap: 4,
+              stroke: s.kind === 'radiation' ? RT : TX,
+              strokeWidth: 1,
+              roughness: 1.2,
+            }),
+          ),
         );
       });
 
@@ -344,11 +378,21 @@ export function MultiPatient({
         const cy = bandY + bandH / 2;
         if (pt.type === 'surgery') {
           rowGroup.appendChild(
-            triangle(pen, x, cy, g.mark, `rough-point:${p.id}:${pi}`, { fill: col, stroke: '#fbfaf6', strokeWidth: 0.8, fillStyle: 'solid' }),
+            triangle(pen, x, cy, g.mark, `rough-point:${p.id}:${pi}`, {
+              fill: col,
+              stroke: '#fbfaf6',
+              strokeWidth: 0.8,
+              fillStyle: 'solid',
+            }),
           );
         } else {
           rowGroup.appendChild(
-            diamond(pen, x, cy, g.mark, `rough-point:${p.id}:${pi}`, { fill: col, stroke: '#fbfaf6', strokeWidth: 0.8, fillStyle: 'solid' }),
+            diamond(pen, x, cy, g.mark, `rough-point:${p.id}:${pi}`, {
+              fill: col,
+              stroke: '#fbfaf6',
+              strokeWidth: 0.8,
+              fillStyle: 'solid',
+            }),
           );
         }
       });
@@ -357,21 +401,44 @@ export function MultiPatient({
       if (terminalX >= GUTTER && terminalX <= GUTTER + plotW) {
         if (p.terminalKind === 'death') {
           rowGroup.appendChild(
-            pen.line(terminalX, bandY - 3, terminalX, bandY + bandH + 3, base(`rough-end:${p.id}`, { stroke: INK, strokeWidth: 2.4 })),
+            pen.line(
+              terminalX,
+              bandY - 3,
+              terminalX,
+              bandY + bandH + 3,
+              base(`rough-end:${p.id}`, { stroke: INK, strokeWidth: 2.4 }),
+            ),
           );
         } else {
           rowGroup.appendChild(
-            pen.line(terminalX, bandY + bandH / 2, terminalX + 10, bandY + bandH / 2, base(`rough-end:${p.id}`, { stroke: INK_SOFT, strokeWidth: 1.1 })),
+            pen.line(
+              terminalX,
+              bandY + bandH / 2,
+              terminalX + 10,
+              bandY + bandH / 2,
+              base(`rough-end:${p.id}`, { stroke: INK_SOFT, strokeWidth: 1.1 }),
+            ),
           );
           rowGroup.appendChild(
-            pen.line(terminalX + 10, bandY + bandH / 2 - 3.4, terminalX + 10, bandY + bandH / 2 + 3.4, base(`rough-end-arrow:${p.id}`, { stroke: INK_SOFT, strokeWidth: 1.1 })),
+            pen.line(
+              terminalX + 10,
+              bandY + bandH / 2 - 3.4,
+              terminalX + 10,
+              bandY + bandH / 2 + 3.4,
+              base(`rough-end-arrow:${p.id}`, { stroke: INK_SOFT, strokeWidth: 1.1 }),
+            ),
           );
         }
       }
 
       if (r.anchorDay != null) {
         rowGroup.appendChild(
-          pen.circle(xOfD(0), bandY + bandH / 2, compact ? 2.8 : 3.6, base(`rough-anchor:${p.id}`, { fill: '#fbfaf6', stroke: PD, strokeWidth: 1.8 })),
+          pen.circle(
+            xOfD(0),
+            bandY + bandH / 2,
+            compact ? 2.8 : 3.6,
+            base(`rough-anchor:${p.id}`, { fill: '#fbfaf6', stroke: PD, strokeWidth: 1.8 }),
+          ),
         );
       }
 
@@ -388,166 +455,172 @@ export function MultiPatient({
           {title}
         </h2>
       )}
-      {!compact && (<>
-      <div className="mp-controls">
-        <label>
-          anchor
-          <select value={anchor} onChange={(e) => onAnchor(e.target.value as AnchorId)}>
-            {ANCHORS.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          sort &amp; nearest by
-          <select value={rankBy} onChange={(e) => setRankBy(e.target.value as MetricId)}>
-            {METRICS.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          rows are
-          <select value={selectBy} onChange={(e) => setSelectBy(e.target.value as SelectBy)}>
-            <option value="spread">a spread across the cohort</option>
-            <option value="nearest">nearest to this patient</option>
-          </select>
-        </label>
-        <label>
-          diagnosis
-          <select
-            value={filter.diagnosis}
-            disabled={lockDiagnosis}
-            onChange={(e) => setFilter((f) => ({ ...f, diagnosis: e.target.value }))}
-          >
-            <option value="all">all</option>
-            {diagnoses.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          cohort
-          <select
-            value={filter.dataCohort}
-            onChange={(e) => setFilter((f) => ({ ...f, dataCohort: e.target.value }))}
-          >
-            <option value="all">all</option>
-            {dataCohorts.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          rows
-          <input
-            type="number"
-            min={1}
-            max={4}
-            value={k}
-            onChange={(e) => setK(Math.max(1, Math.min(4, Number(e.target.value) || 1)))}
-          />
-        </label>
-        <span className="mp-range">
-          {WINDOWS.map((w) => (
-            <button
-              key={w.id}
-              className={
-                (
-                  xDomain
-                    ? w.days == null
-                      ? Math.abs(xDomain[0] - ext[0]) < 1 && Math.abs(xDomain[1] - ext[1]) < 1
-                      : xDomain[0] === -w.days && xDomain[1] === w.days
-                    : w.id === windowId
-                )
-                  ? 'on'
-                  : ''
-              }
-              onClick={() => {
-                setWindowId(w.id);
-                if (onXDomain) onXDomain(w.days == null ? ext : [-w.days, w.days]);
-                else setViewRange(null);
-              }}
-            >
-              {w.label}
-            </button>
-          ))}
-        </span>
-        <label>
-          compare ±
-          <select value={compare} onChange={(e) => setCompare(Number(e.target.value))}>
-            {[30, 90, 180, 365].map((d) => (
-              <option key={d} value={d}>
-                {d}d
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      {!compact && (
+        <>
+          <div className="mp-controls">
+            <label>
+              anchor
+              <select value={anchor} onChange={(e) => onAnchor(e.target.value as AnchorId)}>
+                {ANCHORS.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              sort &amp; nearest by
+              <select value={rankBy} onChange={(e) => setRankBy(e.target.value as MetricId)}>
+                {METRICS.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              rows are
+              <select value={selectBy} onChange={(e) => setSelectBy(e.target.value as SelectBy)}>
+                <option value="spread">a spread across the cohort</option>
+                <option value="nearest">nearest to this patient</option>
+              </select>
+            </label>
+            <label>
+              diagnosis
+              <select
+                value={filter.diagnosis}
+                disabled={lockDiagnosis}
+                onChange={(e) => setFilter((f) => ({ ...f, diagnosis: e.target.value }))}
+              >
+                <option value="all">all</option>
+                {diagnoses.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              cohort
+              <select
+                value={filter.dataCohort}
+                onChange={(e) => setFilter((f) => ({ ...f, dataCohort: e.target.value }))}
+              >
+                <option value="all">all</option>
+                {dataCohorts.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              rows
+              <input
+                type="number"
+                min={1}
+                max={4}
+                value={k}
+                onChange={(e) => setK(Math.max(1, Math.min(4, Number(e.target.value) || 1)))}
+              />
+            </label>
+            <span className="mp-range">
+              {WINDOWS.map((w) => (
+                <button
+                  key={w.id}
+                  className={
+                    (
+                      xDomain
+                        ? w.days == null
+                          ? Math.abs(xDomain[0] - ext[0]) < 1 && Math.abs(xDomain[1] - ext[1]) < 1
+                          : xDomain[0] === -w.days && xDomain[1] === w.days
+                        : w.id === windowId
+                    )
+                      ? 'on'
+                      : ''
+                  }
+                  onClick={() => {
+                    setWindowId(w.id);
+                    if (onXDomain) onXDomain(w.days == null ? ext : [-w.days, w.days]);
+                    else setViewRange(null);
+                  }}
+                >
+                  {w.label}
+                </button>
+              ))}
+            </span>
+            <label>
+              compare ±
+              <select value={compare} onChange={(e) => setCompare(Number(e.target.value))}>
+                {[30, 90, 180, 365].map((d) => (
+                  <option key={d} value={d}>
+                    {d}d
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
 
-      <div className="mp-roster">
-        <span className="eyebrow">roster</span>
-        <span>
-          showing <b>{rows.length}</b> · <b>{roster.eligible.toLocaleString()}</b> of{' '}
-          {roster.matching.toLocaleString()} matching patients have a <em>{anchorLabel(anchor)}</em> to line up on
-        </span>
-        <span>
-          {metricDef(rankBy).label}: median <b>{formatMetric(rankBy, roster.stats.median)}</b> (IQR{' '}
-          {formatMetric(rankBy, roster.stats.p25)}–{formatMetric(rankBy, roster.stats.p75)}) over{' '}
-          <b>{roster.stats.n}</b>
-          {roster.stats.missing > 0 && <>, none recorded for <b>{roster.stats.missing}</b></>}
-        </span>
-        <span className="mp-add">
-          <input
-            value={addId}
-            placeholder="add by research_id"
-            onChange={(e) => setAddId(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && addPatient()}
-          />
-          <button onClick={addPatient}>add</button>
-        </span>
-        {removed.length > 0 && (
-          <button className="link" onClick={() => setRemoved([])}>
-            restore {removed.length} removed
-          </button>
-        )}
-        {addError && <span className="mp-err">{addError}</span>}
-      </div>
+          <div className="mp-roster">
+            <span className="eyebrow">roster</span>
+            <span>
+              showing <b>{rows.length}</b> · <b>{roster.eligible.toLocaleString()}</b> of{' '}
+              {roster.matching.toLocaleString()} matching patients have a{' '}
+              <em>{anchorLabel(anchor)}</em> to line up on
+            </span>
+            <span>
+              {metricDef(rankBy).label}: median <b>{formatMetric(rankBy, roster.stats.median)}</b>{' '}
+              (IQR {formatMetric(rankBy, roster.stats.p25)}–{formatMetric(rankBy, roster.stats.p75)}
+              ) over <b>{roster.stats.n}</b>
+              {roster.stats.missing > 0 && (
+                <>
+                  , none recorded for <b>{roster.stats.missing}</b>
+                </>
+              )}
+            </span>
+            <span className="mp-add">
+              <input
+                value={addId}
+                placeholder="add by research_id"
+                onChange={(e) => setAddId(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && addPatient()}
+              />
+              <button onClick={addPatient}>add</button>
+            </span>
+            {removed.length > 0 && (
+              <button className="link" onClick={() => setRemoved([])}>
+                restore {removed.length} removed
+              </button>
+            )}
+            {addError && <span className="mp-err">{addError}</span>}
+          </div>
 
-      <p className="mp-question">
-        Click any row to make it the focal patient; the shared timeline is zoomable with the mouse wheel and pannable by dragging the plot.
-      </p>
-      {anchorDef && <p className="mp-question">{anchorDef.question}</p>}
-      {roster.focalMissingAnchor && (
-        <p className="mp-warn">
-          {focalId} has no {anchorLabel(anchor)} in the record, so it cannot be aligned on this anchor — its row is
-          drawn on the diagnosis axis and marked.
-        </p>
+          <p className="mp-question">
+            Click any row to make it the focal patient; the shared timeline is zoomable with the
+            mouse wheel and pannable by dragging the plot.
+          </p>
+          {anchorDef && <p className="mp-question">{anchorDef.question}</p>}
+          {roster.focalMissingAnchor && (
+            <p className="mp-warn">
+              {focalId} has no {anchorLabel(anchor)} in the record, so it cannot be aligned on this
+              anchor — its row is drawn on the diagnosis axis and marked.
+            </p>
+          )}
+        </>
       )}
-      </>)}
 
-      <svg
-        ref={svgRef}
-        className="mp-svg"
-        width={width}
-        height={svgH}
-        role="img"
-      >
+      <svg ref={svgRef} className="mp-svg" width={width} height={svgH} role="img">
         <defs>
           <clipPath id={clipId}>
             <rect x={GUTTER - 12} y={0} width={plotW + 24} height={svgH} />
           </clipPath>
         </defs>
         <g clipPath={`url(#${clipId})`}>
-          <g ref={roughLayerRef} className="zoom-layer" transform={stretchTransform(drawn, view, GUTTER, plotW)} />
+          <g
+            ref={roughLayerRef}
+            className="zoom-layer"
+            transform={stretchTransform(drawn, view, GUTTER, plotW)}
+          />
         </g>
 
         {rows.map((r, i) => {
@@ -560,12 +633,21 @@ export function MultiPatient({
             const sel = p.id === selectedId;
             return (
               <g key={p.id}>
-                <text x={14} y={y + 11} fontSize={10.5} fontWeight={sel ? 700 : 500} fill={sel ? MARKER : INK} className="mp-id" onClick={() => openOrFocus(p.id)}>
+                <text
+                  x={14}
+                  y={y + 11}
+                  fontSize={10.5}
+                  fontWeight={sel ? 700 : 500}
+                  fill={sel ? MARKER : INK}
+                  className="mp-id"
+                  onClick={() => openOrFocus(p.id)}
+                >
                   <title>{onOpenPatient ? `open ${p.id} in the single-patient view` : p.id}</title>
                   {p.id}
                 </text>
                 <text x={GUTTER - 14} y={y + 11} fontSize={9.5} fill={INK_SOFT} textAnchor="end">
-                  {p.counts.surgeries}S · {p.counts.regimens}R · {p.counts.radiations}RT · {p.counts.relapses} rel
+                  {p.counts.surgeries}S · {p.counts.regimens}R · {p.counts.radiations}RT ·{' '}
+                  {p.counts.relapses} rel
                 </text>
               </g>
             );
@@ -585,7 +667,9 @@ export function MultiPatient({
                   strokeDasharray="4 3"
                 />
               )}
-              {focal && <rect x={4} y={y + 1} width={width - 8} height={h - 2} fill={INK} opacity={0.035} />}
+              {focal && (
+                <rect x={4} y={y + 1} width={width - 8} height={h - 2} fill={INK} opacity={0.035} />
+              )}
 
               {/* gutter */}
               <text
@@ -602,32 +686,60 @@ export function MultiPatient({
               </text>
               <text x={30} y={y + (focal ? 34 : 29)} fontSize={9.5} fill={INK_SOFT}>
                 {p.counts.surgeries} surg · {p.counts.regimens} reg ·{' '}
-                {p.counts.radiations ? `${p.counts.radiations} RT` : 'no RT'} · {p.counts.relapses} rel
+                {p.counts.radiations ? `${p.counts.radiations} RT` : 'no RT'} · {p.counts.relapses}{' '}
+                rel
               </text>
-              <text x={GUTTER - 14} y={y + (focal ? 20 : 17)} fontSize={11.5} fill={INK} textAnchor="end">
-                {r.metrics[rankBy] == null ? 'none recorded' : formatMetric(rankBy, r.metrics[rankBy])}
-                {r.centile != null && <tspan fill={INK_SOFT} fontSize={9}>{`  ${r.centile}c`}</tspan>}
+              <text
+                x={GUTTER - 14}
+                y={y + (focal ? 20 : 17)}
+                fontSize={11.5}
+                fill={INK}
+                textAnchor="end"
+              >
+                {r.metrics[rankBy] == null
+                  ? 'none recorded'
+                  : formatMetric(rankBy, r.metrics[rankBy])}
+                {r.centile != null && (
+                  <tspan fill={INK_SOFT} fontSize={9}>{`  ${r.centile}c`}</tspan>
+                )}
               </text>
               <text
                 x={GUTTER - 14}
                 y={y + (focal ? 34 : 29)}
                 fontSize={9}
-                fill={r.provenance === 'pinned' || r.provenance === 'off-filter' || r.provenance === 'no-anchor' ? PD : INK_SOFT}
+                fill={
+                  r.provenance === 'pinned' ||
+                  r.provenance === 'off-filter' ||
+                  r.provenance === 'no-anchor'
+                    ? PD
+                    : INK_SOFT
+                }
                 textAnchor="end"
               >
                 {PROV_LABEL[r.provenance]}
               </text>
               <g className="mp-rowbtns">
-                <text x={10} y={y + (focal ? 20 : 17)} fontSize={11} fill={pinned.includes(p.id) ? PD : INK_SOFT} onClick={() => togglePin(p.id)}>
+                <text
+                  x={10}
+                  y={y + (focal ? 20 : 17)}
+                  fontSize={11}
+                  fill={pinned.includes(p.id) ? PD : INK_SOFT}
+                  onClick={() => togglePin(p.id)}
+                >
                   {pinned.includes(p.id) ? '◆' : '◇'}
                 </text>
                 {!focal && (
-                  <text x={10} y={y + (focal ? 34 : 29)} fontSize={10} fill={INK_SOFT} onClick={() => drop(p.id)}>
+                  <text
+                    x={10}
+                    y={y + (focal ? 34 : 29)}
+                    fontSize={10}
+                    fill={INK_SOFT}
+                    onClick={() => drop(p.id)}
+                  >
                     ✕
                   </text>
                 )}
               </g>
-
             </g>
           );
         })}
@@ -639,46 +751,69 @@ export function MultiPatient({
         )}
 
         {/* the anchor line */}
-        <line x1={xOf(0)} x2={xOf(0)} y1={top - (compact ? 2 : 8)} y2={top + stackH + (compact ? 2 : 6)} stroke={PD} strokeWidth={compact ? 1.2 : 1.8} />
+        <line
+          x1={xOf(0)}
+          x2={xOf(0)}
+          y1={top - (compact ? 2 : 8)}
+          y2={top + stackH + (compact ? 2 : 6)}
+          stroke={PD}
+          strokeWidth={compact ? 1.2 : 1.8}
+        />
 
         {/* axis */}
-        <line x1={GUTTER} x2={GUTTER + plotW} y1={top + stackH + (compact ? 3 : 14)} y2={top + stackH + (compact ? 3 : 14)} stroke={INK_SOFT} />
-        {ticksFor(view[0], view[1]).filter((t) => xOf(t.day) >= GUTTER - 0.5 && xOf(t.day) <= GUTTER + plotW + 0.5).map((t) => (
-          <g key={t.day}>
-            <line x1={xOf(t.day)} x2={xOf(t.day)} y1={top + stackH + (compact ? 3 : 14)} y2={top + stackH + (compact ? 6 : 18)} stroke={INK_SOFT} />
-            <text
-              x={xOf(t.day)}
-              y={top + stackH + (compact ? 16 : 30)}
-              fontSize={10}
-              fill={Math.abs(t.day) < 1 ? PD : INK_SOFT}
-              textAnchor="middle"
-              fontWeight={Math.abs(t.day) < 1 ? 700 : 400}
-            >
-              {t.label}
-            </text>
-          </g>
-        ))}
+        <line
+          x1={GUTTER}
+          x2={GUTTER + plotW}
+          y1={top + stackH + (compact ? 3 : 14)}
+          y2={top + stackH + (compact ? 3 : 14)}
+          stroke={INK_SOFT}
+        />
+        {ticksFor(view[0], view[1])
+          .filter((t) => xOf(t.day) >= GUTTER - 0.5 && xOf(t.day) <= GUTTER + plotW + 0.5)
+          .map((t) => (
+            <g key={t.day}>
+              <line
+                x1={xOf(t.day)}
+                x2={xOf(t.day)}
+                y1={top + stackH + (compact ? 3 : 14)}
+                y2={top + stackH + (compact ? 6 : 18)}
+                stroke={INK_SOFT}
+              />
+              <text
+                x={xOf(t.day)}
+                y={top + stackH + (compact ? 16 : 30)}
+                fontSize={10}
+                fill={Math.abs(t.day) < 1 ? PD : INK_SOFT}
+                textAnchor="middle"
+                fontWeight={Math.abs(t.day) < 1 ? 700 : 400}
+              >
+                {t.label}
+              </text>
+            </g>
+          ))}
         {!compact && (
           <text x={GUTTER} y={TOP + stackH + 44} fontSize={9.5} fill={INK_SOFT}>
-            time from {anchorLabel(anchor)} in days; each row is translated so its own {anchorLabel(anchor)} sits on the line
+            time from {anchorLabel(anchor)} in days; each row is translated so its own{' '}
+            {anchorLabel(anchor)} sits on the line
           </text>
         )}
       </svg>
 
-      {!compact && (<>
-      <div className="mp-legend-exact">
-        <Legend />
-        <button className="link" onClick={onOpenSingle}>
-          open {focalId} in the single-patient view →
-        </button>
-      </div>
+      {!compact && (
+        <>
+          <div className="mp-legend-exact">
+            <Legend />
+            <button className="link" onClick={onOpenSingle}>
+              open {focalId} in the single-patient view →
+            </button>
+          </div>
 
-      <p className="mp-note">
-        row has the same composition as the single-patient view (drawn shorter);
-        rows stop where the record stops;
-        arrow means child was alive at last contact
-      </p>
-      </>)}
+          <p className="mp-note">
+            row has the same composition as the single-patient view (drawn shorter); rows stop where
+            the record stops; arrow means child was alive at last contact
+          </p>
+        </>
+      )}
     </div>
   );
 }

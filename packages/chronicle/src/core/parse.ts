@@ -36,7 +36,10 @@ function parseCsv(text: string): { rows: Row[]; headers: string[] } {
   return { rows: parsed.data, headers: parsed.meta.fields ?? [] };
 }
 
-const ADAPTERS: Record<string, (row: Row, cols: Record<string, string | null>, i: number) => ClinicalEvent | null> = {
+const ADAPTERS: Record<
+  string,
+  (row: Row, cols: Record<string, string | null>, i: number) => ClinicalEvent | null
+> = {
   event: adaptEventRow,
   surgery: adaptSurgeryRow,
   medicalTherapy: adaptTherapyRow,
@@ -156,7 +159,11 @@ export function parseTables(texts: TableTexts): PcxBundle {
       }
     });
     if (skipped)
-      health.droppedRows.push({ table: spec.id, reason: 'no usable patient id / value', count: skipped });
+      health.droppedRows.push({
+        table: spec.id,
+        reason: 'no usable patient id / value',
+        count: skipped,
+      });
   }
 
   // patients that appear in event tables but not in demographics
@@ -187,4 +194,3 @@ function normalizeSex(v: string | null): string | null {
   if (s === 'male' || s === 'female') return s[0].toUpperCase() + s.slice(1);
   return v;
 }
-

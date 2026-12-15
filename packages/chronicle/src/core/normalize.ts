@@ -84,12 +84,16 @@ export interface Dose {
  * agree with the unit (both "54 CGE" and "5400 CGE" occur). Normalize to cGy and
  * flag rows where the unit had to be overridden by magnitude.
  */
-export function parseDose(rawValue: string | undefined | null, rawUnit: string | undefined | null): Dose {
+export function parseDose(
+  rawValue: string | undefined | null,
+  rawUnit: string | undefined | null,
+): Dose {
   const value = cleanText(rawValue);
   const unit = cleanText(rawUnit);
   if (!value) return { cGy: null, display: null, flags: [] };
   const n = Number(value.replace(/[^\d.-]/g, ''));
-  if (!Number.isFinite(n)) return { cGy: null, display: value, flags: [`unparsed dose "${value}"`] };
+  if (!Number.isFinite(n))
+    return { cGy: null, display: value, flags: [`unparsed dose "${value}"`] };
 
   const flags: string[] = [];
   const u = (unit ?? '').toLowerCase();
@@ -100,7 +104,11 @@ export function parseDose(rawValue: string | undefined | null, rawUnit: string |
   if (n < 200 && (u === 'cgy' || u === 'cge'))
     flags.push(`dose "${value} ${unit}" read as ${cGy} cGy (magnitude implies Gy-scale units)`);
   if (!unit) flags.push('dose unit missing; inferred from magnitude');
-  return { cGy, display: `${cGy.toLocaleString()} cGy${unit ? ` (source: ${value} ${unit})` : ''}`, flags };
+  return {
+    cGy,
+    display: `${cGy.toLocaleString()} cGy${unit ? ` (source: ${value} ${unit})` : ''}`,
+    flags,
+  };
 }
 
 export function formatDays(day: number | null): string {

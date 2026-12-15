@@ -25,12 +25,32 @@ export interface AnchorDef {
 }
 
 export const ANCHORS: AnchorDef[] = [
-  { id: 'diagnosis', label: 'diagnosis', question: 'how variable is what happens after presentation?' },
+  {
+    id: 'diagnosis',
+    label: 'diagnosis',
+    question: 'how variable is what happens after presentation?',
+  },
   { id: 'first_surgery', label: 'first surgery', question: 'what followed the first operation?' },
-  { id: 'first_radiation', label: 'start of radiation', question: 'what was radiation given alongside, and when?' },
-  { id: 'first_progression', label: 'first progression', question: 'what was done when the disease progressed?' },
-  { id: 'first_relapse', label: 'first relapse of any kind', question: 'progression, recurrence or second malignancy — whichever came first' },
-  { id: 'terminal', label: 'end of the record', question: 'what did the last months of follow-up look like?' },
+  {
+    id: 'first_radiation',
+    label: 'start of radiation',
+    question: 'what was radiation given alongside, and when?',
+  },
+  {
+    id: 'first_progression',
+    label: 'first progression',
+    question: 'what was done when the disease progressed?',
+  },
+  {
+    id: 'first_relapse',
+    label: 'first relapse of any kind',
+    question: 'progression, recurrence or second malignancy — whichever came first',
+  },
+  {
+    id: 'terminal',
+    label: 'end of the record',
+    question: 'what did the last months of follow-up look like?',
+  },
 ];
 
 export const anchorLabel = (id: AnchorId) => ANCHORS.find((a) => a.id === id)?.label ?? id;
@@ -69,7 +89,12 @@ export interface MetricDef {
 }
 
 export const METRICS: MetricDef[] = [
-  { id: 'gap_after_anchor', label: 'anchor → next therapy recorded', short: 'anchor→tx', unit: 'days' },
+  {
+    id: 'gap_after_anchor',
+    label: 'anchor → next therapy recorded',
+    short: 'anchor→tx',
+    unit: 'days',
+  },
   { id: 'dx_to_anchor', label: 'diagnosis → anchor', short: 'dx→anchor', unit: 'days' },
   { id: 'time_to_relapse', label: 'diagnosis → first relapse', short: 'dx→relapse', unit: 'days' },
   { id: 'followup', label: 'diagnosis → end of record', short: 'follow-up', unit: 'days' },
@@ -98,7 +123,10 @@ export interface PatientProfile {
   anchorDays: Record<AnchorId, number | null>;
 }
 
-const firstDatedOfType = (events: ClinicalEvent[], pred: (e: ClinicalEvent) => boolean): ClinicalEvent | null => {
+const firstDatedOfType = (
+  events: ClinicalEvent[],
+  pred: (e: ClinicalEvent) => boolean,
+): ClinicalEvent | null => {
   let best: ClinicalEvent | null = null;
   for (const e of events) {
     if (e.time.startDay == null || !pred(e)) continue;
@@ -280,7 +308,8 @@ export function buildRoster(input: RosterInput): Roster {
     .map((p) => metricsFor(p, anchor)[rankBy])
     .filter((v): v is number => v != null)
     .sort((a, b) => a - b);
-  const at = (q: number) => (values.length ? values[Math.min(values.length - 1, Math.floor(values.length * q))] : null);
+  const at = (q: number) =>
+    values.length ? values[Math.min(values.length - 1, Math.floor(values.length * q))] : null;
   const stats: MetricStats = {
     n: values.length,
     missing: eligibleList.length - values.length,
@@ -289,11 +318,19 @@ export function buildRoster(input: RosterInput): Roster {
     p75: at(0.75),
   };
   const centileOf = (v: number | null) =>
-    v == null || !values.length ? null : Math.round((values.filter((x) => x <= v).length / values.length) * 100);
+    v == null || !values.length
+      ? null
+      : Math.round((values.filter((x) => x <= v).length / values.length) * 100);
 
   const mk = (p: PatientProfile, provenance: Provenance): RosterRow => {
     const metrics = metricsFor(p, anchor);
-    return { profile: p, anchorDay: p.anchorDays[anchor], metrics, provenance, centile: centileOf(metrics[rankBy]) };
+    return {
+      profile: p,
+      anchorDay: p.anchorDays[anchor],
+      metrics,
+      provenance,
+      centile: centileOf(metrics[rankBy]),
+    };
   };
 
   const rows: RosterRow[] = [];
@@ -322,7 +359,10 @@ export function buildRoster(input: RosterInput): Roster {
 
   const slots = Math.max(0, k);
   if (selectBy === 'nearest' && focalMetric != null) {
-    pool.sort((a, b) => Math.abs(a.v - focalMetric) - Math.abs(b.v - focalMetric) || a.p.id.localeCompare(b.p.id));
+    pool.sort(
+      (a, b) =>
+        Math.abs(a.v - focalMetric) - Math.abs(b.v - focalMetric) || a.p.id.localeCompare(b.p.id),
+    );
     for (const r of pool.slice(0, slots)) rows.push(mk(r.p, 'neighbour'));
   } else {
     pool.sort((a, b) => a.v - b.v || a.p.id.localeCompare(b.p.id));

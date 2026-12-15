@@ -106,7 +106,13 @@ export function adaptEventRow(row: Row, cols: ColMap, i: number): ClinicalEvent 
     category: CATEGORY_OF[eventType],
     label: rawType ?? EVENT_TYPE_LABEL[eventType],
     detail: detailParts.filter(Boolean).join(' · '),
-    time: { startDay: t.day, endDay: null, kind: 'point', quality: t.quality, raw: { start: t.raw } },
+    time: {
+      startDay: t.day,
+      endDay: null,
+      kind: 'point',
+      quality: t.quality,
+      raw: { start: t.raw },
+    },
     context: {
       'Event type': rawType,
       'Diagnosis category': category,
@@ -137,7 +143,13 @@ export function adaptSurgeryRow(row: Row, cols: ColMap, i: number): ClinicalEven
     category: 'surgery',
     label: type ?? 'Surgery',
     detail: extent ?? 'Extent not reported',
-    time: { startDay: t.day, endDay: null, kind: 'point', quality: t.quality, raw: { start: t.raw } },
+    time: {
+      startDay: t.day,
+      endDay: null,
+      kind: 'point',
+      quality: t.quality,
+      raw: { start: t.raw },
+    },
     context: {
       'Extent of resection': extent,
       'Surgery type': type,
@@ -228,8 +240,7 @@ export function adaptRadiationRow(row: Row, cols: ColMap, i: number): ClinicalEv
       'Total dose': total.display,
       'Focal dose': focal.display,
       'Anatomic site': cleanText(get(row, cols, 'anatomicSite')),
-      'Fractions (days)':
-        start.day != null && stop.day != null ? stop.day - start.day + 1 : null,
+      'Fractions (days)': start.day != null && stop.day != null ? stop.day - start.day + 1 : null,
     },
     viewSpecs: viewSpecsFor('radiation'),
     flags,
@@ -251,7 +262,13 @@ export function adaptPatientLevelRow(row: Row, cols: ColMap, i: number): Clinica
     category: 'status',
     label: deceased ? 'Deceased' : 'Last known alive',
     detail: 'Vital status',
-    time: { startDay: t.day, endDay: null, kind: 'point', quality: t.quality, raw: { start: t.raw } },
+    time: {
+      startDay: t.day,
+      endDay: null,
+      kind: 'point',
+      quality: t.quality,
+      raw: { start: t.raw },
+    },
     context: {
       'Vital status': cleanText(get(row, cols, 'vitalStatus')),
       'Earliest tumor MRI': cleanText(get(row, cols, 'earliestMriDay')),

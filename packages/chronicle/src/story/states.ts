@@ -43,7 +43,11 @@ export function treatmentSpans(events: ClinicalEvent[]): Span[] {
     if (s == null) continue;
     if (e.category !== 'chemotherapy' && e.category !== 'radiation') continue;
     const hasEnd = e.time.endDay != null && (e.time.endDay as number) >= s;
-    spans.push({ start: s, end: hasEnd ? (e.time.endDay as number) : s + OPEN_TAIL_DAYS, open: !hasEnd });
+    spans.push({
+      start: s,
+      end: hasEnd ? (e.time.endDay as number) : s + OPEN_TAIL_DAYS,
+      open: !hasEnd,
+    });
   }
   return spans.sort((a, b) => a.start - b.start);
 }
@@ -67,7 +71,11 @@ function unionLength(spans: Span[]): number {
 }
 
 /** longest stretch between anchor and terminal covered by no recorded treatment */
-function longestUntreatedGap(spans: Span[], from: number, to: number): { days: number; at: [number, number] } {
+function longestUntreatedGap(
+  spans: Span[],
+  from: number,
+  to: number,
+): { days: number; at: [number, number] } {
   let best = { days: 0, at: [from, from] as [number, number] };
   let cursor = from;
   for (const s of [...spans].sort((a, b) => a.start - b.start)) {
@@ -88,7 +96,8 @@ export function deriveTrack(story: PatientStoryline): Track {
 
   const dx = dated.find((e) => e.eventType === 'diagnosis');
   const anchorDay = dx ? (start(dx) as number) : story.domain[0];
-  if (!dx) assumptions.push('no Initial CNS Tumor row; the axis is anchored on the earliest dated event');
+  if (!dx)
+    assumptions.push('no Initial CNS Tumor row; the axis is anchored on the earliest dated event');
 
   const death = dated.find((e) => e.eventType === 'death');
   const lastContact = dated.find((e) => e.eventType === 'last_contact');
@@ -108,7 +117,9 @@ export function deriveTrack(story: PatientStoryline): Track {
     terminalKind = 'last_contact';
     terminalEventId = lastContact.id;
   } else {
-    assumptions.push('no vital-status row; follow-up ends at the last dated event, which is not the same thing');
+    assumptions.push(
+      'no vital-status row; follow-up ends at the last dated event, which is not the same thing',
+    );
   }
 
   const spans = treatmentSpans(story.events);
@@ -128,7 +139,10 @@ export function deriveTrack(story: PatientStoryline): Track {
   // numbers that user reads off this picture
   const measures: Measure[] = [];
   const relapse = dated.find(
-    (e) => e.eventType === 'progression' || e.eventType === 'recurrence' || e.eventType === 'second_malignancy',
+    (e) =>
+      e.eventType === 'progression' ||
+      e.eventType === 'recurrence' ||
+      e.eventType === 'second_malignancy',
   );
   if (relapse)
     measures.push({
@@ -172,7 +186,15 @@ export function deriveTrack(story: PatientStoryline): Track {
       bracket: false,
     });
 
-  return { anchorDay, terminalDay, terminalKind, terminalEventId, measures, treatmentDays, assumptions };
+  return {
+    anchorDay,
+    terminalDay,
+    terminalKind,
+    terminalEventId,
+    measures,
+    treatmentDays,
+    assumptions,
+  };
 }
 
 /** durations */

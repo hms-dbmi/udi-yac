@@ -93,8 +93,7 @@ function buildEpisodes(courseId: string, events: ClinicalEvent[]): Episode[] {
 function reconcileTerminalEvents(events: ClinicalEvent[]): ClinicalEvent[] {
   const deaths = events.filter((e) => e.eventType === 'death');
   if (deaths.length < 2) return events;
-  const primary =
-    deaths.find((e) => e.source.table === 'event') ?? deaths[0];
+  const primary = deaths.find((e) => e.source.table === 'event') ?? deaths[0];
   const others = deaths.filter((e) => e !== primary);
   const merged: ClinicalEvent = {
     ...primary,
@@ -135,8 +134,7 @@ export function buildStoryline(patient: Patient, allEvents: ClinicalEvent[]): Pa
     );
 
   // anchors
-  const firstOf = (pred: (e: ClinicalEvent) => boolean) =>
-    dated.find(pred) ?? null;
+  const firstOf = (pred: (e: ClinicalEvent) => boolean) => dated.find(pred) ?? null;
   const dx = firstOf((e) => e.eventType === 'diagnosis');
   const prog = firstOf((e) => e.eventType === 'progression' || e.eventType === 'recurrence');
   const surg = firstOf((e) => e.eventType === 'surgery');
@@ -163,7 +161,7 @@ export function buildStoryline(patient: Patient, allEvents: ClinicalEvent[]): Pa
   };
   if (!dx) flags.push('no "Initial CNS Tumor" event; diagnosis anchor unavailable');
 
-  // courses 
+  // courses
   const indexEvents = dated.filter((e) => INDEX_TYPES.has(e.eventType));
   const counters: Record<string, number> = {};
   const courses: Course[] = [];
@@ -201,17 +199,17 @@ export function buildStoryline(patient: Patient, allEvents: ClinicalEvent[]): Pa
 
   for (const e of dated) {
     const s = eventStart(e) as number;
-    let course = courses.find((c, i) => s >= c.startDay && (i === courses.length - 1 || s < courses[i + 1].startDay));
-    if (!course && courses.length) course = s < courses[0].startDay ? courses[0] : courses[courses.length - 1];
+    let course = courses.find(
+      (c, i) => s >= c.startDay && (i === courses.length - 1 || s < courses[i + 1].startDay),
+    );
+    if (!course && courses.length)
+      course = s < courses[0].startDay ? courses[0] : courses[courses.length - 1];
     if (course) course.eventIds.push(e.id);
   }
 
   const byId = new Map(events.map((e) => [e.id, e]));
   for (const c of courses) {
-    c.episodes = buildEpisodes(
-      c.id,
-      c.eventIds.map((id) => byId.get(id)!).filter(Boolean),
-    );
+    c.episodes = buildEpisodes(c.id, c.eventIds.map((id) => byId.get(id)!).filter(Boolean));
   }
 
   const domain: [number, number] = dated.length
@@ -220,8 +218,7 @@ export function buildStoryline(patient: Patient, allEvents: ClinicalEvent[]): Pa
 
   // Per-event flags repeat a lot (nine regimens with no stop date); roll them up.
   const flagCounts = new Map<string, number>();
-  for (const e of events)
-    for (const f of e.flags) flagCounts.set(f, (flagCounts.get(f) ?? 0) + 1);
+  for (const e of events) for (const f of e.flags) flagCounts.set(f, (flagCounts.get(f) ?? 0) + 1);
   for (const [f, n] of flagCounts) flags.push(n > 1 ? `${f} (${n} rows)` : f);
 
   return { patient, events, courses, anchors, domain, flags };

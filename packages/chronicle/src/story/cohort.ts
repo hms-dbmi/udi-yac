@@ -24,7 +24,9 @@ export interface CohortStats {
 
 const num = (v: unknown): number | null => {
   if (v == null) return null;
-  const m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/);
+  const m = String(v)
+    .replace(/,/g, '')
+    .match(/-?\d+(\.\d+)?/);
   return m ? Number(m[0]) : null;
 };
 
@@ -87,12 +89,15 @@ export function computeCohort(bundle: PcxBundle): CohortStats {
     const firstRelapse = story.events.find(
       (e) =>
         e.time.startDay != null &&
-        (e.eventType === 'progression' || e.eventType === 'recurrence' || e.eventType === 'second_malignancy'),
+        (e.eventType === 'progression' ||
+          e.eventType === 'recurrence' ||
+          e.eventType === 'second_malignancy'),
     );
     if (firstRelapse && (firstRelapse.time.startDay as number) >= dxDay)
       ttp.push((firstRelapse.time.startDay as number) - dxDay);
 
-    if (track.terminalKind === 'death' && track.terminalDay > dxDay) os.push(track.terminalDay - dxDay);
+    if (track.terminalKind === 'death' && track.terminalDay > dxDay)
+      os.push(track.terminalDay - dxDay);
 
     for (const b of buildCourseBands(story, track)) {
       if (b.openEnd) continue;
@@ -116,8 +121,18 @@ export function computeCohort(bundle: PcxBundle): CohortStats {
 
   return {
     radiationDose: { id: 'dose', label: 'total radiation dose', unit: 'cGy', values: doses },
-    regimenDuration: { id: 'regimen', label: 'regimen window length', unit: 'days', values: regimens },
-    timeToFirstRelapse: { id: 'ttp', label: 'diagnosis → first relapse', unit: 'days', values: ttp },
+    regimenDuration: {
+      id: 'regimen',
+      label: 'regimen window length',
+      unit: 'days',
+      values: regimens,
+    },
+    timeToFirstRelapse: {
+      id: 'ttp',
+      label: 'diagnosis → first relapse',
+      unit: 'days',
+      values: ttp,
+    },
     survivalFromDx: { id: 'os', label: 'diagnosis → death', unit: 'days', values: os },
     courseDuration: {
       initial: dist('initial'),

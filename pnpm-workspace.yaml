@@ -1,6 +1,7 @@
 packages:
   - packages/chat
   - packages/grammar
+  - packages/chronicle
   - apps/template-studio
   - apps/site
 
