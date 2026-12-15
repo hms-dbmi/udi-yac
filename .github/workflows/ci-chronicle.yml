@@ -54,3 +54,8 @@ jobs:
 
       - name: Build library
         run: pnpm --filter udi-chronicle build:lib
+
+      # Every rule in dist/udi-chronicle.css must be scoped to .udi-chronicle,
+      # since the component renders inside host pages.
+      - name: Check the stylesheet stays scoped
+        run: pnpm --filter udi-chronicle test:css

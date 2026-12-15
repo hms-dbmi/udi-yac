@@ -28,7 +28,21 @@ The dev harness reads the committed, de-identified PCX package in the repo's
 for the 6 tables listed in [`src/core/schema.ts`](src/core/schema.ts).
 
 Checks, as CI runs them (`pnpm --filter udi-chronicle <script>`): `format:check`,
-`lint`, `typecheck`, `test`, `build:lib`. The library build ships no data.
+`lint`, `typecheck`, `test`, `build:lib`, then `test:css`. The library build ships no data.
+
+## Styles
+
+Import the stylesheet once next to the component:
+
+```ts
+import { Chronicle } from 'udi-chronicle';
+import 'udi-chronicle/style.css';
+```
+
+Every rule is scoped to the component root (`.udi-chronicle`), and the sketch
+fonts (Architects Daughter, IBM Plex Mono) are bundled into the stylesheet, so
+nothing is fetched from a font CDN and nothing styles the host page.
+`test:css` enforces this on the built stylesheet.
 
 ## Layout
 
