@@ -257,16 +257,16 @@ curl -fsS -X POST http://localhost/v1/yac/completions \
 
 A healthy response is a JSON list of one or more tool calls. `$TOKEN` is a
 JWT signed with `JWT_SECRET_KEY` (`HS256` by default) — mint one with the
-`python-jose` that the `server` extra already installed:
+PyJWT that the `server` extra already installed:
 
 ```bash
 # Path A (inside the container)
 TOKEN=$(docker exec udi-agent uv run --frozen --no-sync python -c \
-  "import os; from jose import jwt; print(jwt.encode({'sub':'smoke-test'}, os.environ['JWT_SECRET_KEY'], algorithm='HS256'))")
+  "import os, jwt; print(jwt.encode({'sub':'smoke-test'}, os.environ['JWT_SECRET_KEY'], algorithm='HS256'))")
 
 # Path B (in the venv, with JWT_SECRET_KEY exported)
 TOKEN=$(/opt/udiagent/venv/bin/python -c \
-  "import os; from jose import jwt; print(jwt.encode({'sub':'smoke-test'}, os.environ['JWT_SECRET_KEY'], algorithm='HS256'))")
+  "import os, jwt; print(jwt.encode({'sub':'smoke-test'}, os.environ['JWT_SECRET_KEY'], algorithm='HS256'))")
 ```
 
 Two different failures both return `401`; tell them apart by the body —

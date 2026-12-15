@@ -123,7 +123,7 @@ def _jwt_claims(token: str) -> dict:
 
     `verify_jwt` already checked it against the JWKS and StarRocks checks it
     again at connect, so verifying a third time here would buy nothing and would
-    drag python-jose — a `[server]` dependency — into the `[starrocks]` extra.
+    drag PyJWT — a `[server]` dependency — into the `[starrocks]` extra.
     """
     try:
         payload = token.split(".")[1]

@@ -63,17 +63,13 @@ def make_verify_jwt(
     issuer = issuer.strip()
     audience = audience.strip()
 
+    import jwt
     import requests
-    from jose import jwt, JWTError
 
     cache: dict = {"keys": None, "fetched": 0.0}
 
     def _knows_kid(kid) -> bool:
-        keys = cache["keys"].get("keys") if isinstance(cache["keys"], dict) else None
-        if kid is None or not keys:
-            # Nothing to match on — let jose try every key in the set.
-            return True
-        return any(key.get("kid") == kid for key in keys)
+        return kid is None or any(key.key_id == kid for key in cache["keys"])
 
     def _jwks(kid=None):
         now = time.monotonic()
@@ -87,8 +83,8 @@ def make_verify_jwt(
             try:
                 response = requests.get(jwks_url, timeout=10)
                 response.raise_for_status()
-                keys = response.json()
-            except requests.RequestException:
+                keys = jwt.PyJWKSet.from_dict(response.json())
+            except (requests.RequestException, jwt.PyJWKSetError):
                 # Don't surface the IdP URL in a traceback.
                 raise HTTPException(
                     status_code=503, detail="Identity provider unavailable"
@@ -118,26 +114,44 @@ def make_verify_jwt(
 
         token = authorization[len("Bearer "):]
 
-        try:
-            if jwks_url:
-                # Unverified only to pick the key; the signature is still
-                # checked against it below.
-                key = _jwks(jwt.get_unverified_header(token).get("kid"))
-            else:
-                key = secret_key
-            payload = jwt.decode(
+        def decode(key):
+            return jwt.decode(
                 token,
                 key,
                 algorithms=[algorithm],
                 audience=audience or None,
                 issuer=issuer or None,
+                # PyJWT rejects an `iat` any amount ahead of our clock, so a
+                # fresh IdP token would bounce on clock skew. `exp` and `nbf`
+                # still bound the token's validity.
+                options={"verify_iat": False},
             )
+
+        try:
+            if jwks_url:
+                # Unverified only to pick the key; the signature is still
+                # checked against it below.
+                kid = jwt.get_unverified_header(token).get("kid")
+                for key in _jwks(kid):
+                    if kid is not None and key.key_id not in (None, kid):
+                        continue
+                    try:
+                        payload = decode(key.key)
+                        break
+                    # Wrong key, or a key of another type than the algorithm
+                    # (PyJWT raises TypeError for that): try the next one.
+                    except (jwt.InvalidSignatureError, TypeError):
+                        continue
+                else:
+                    raise jwt.InvalidSignatureError("no key in the set verifies")
+            else:
+                payload = decode(secret_key)
             # Set AFTER decode so a token carrying a literal "udi:token" claim
             # can't inject a different one. Downstream, the query layer forwards
             # this to StarRocks for per-user database auth (see query/README.md).
             payload[RAW_TOKEN_CLAIM] = token
             return payload
-        except JWTError:
+        except jwt.PyJWTError:
             raise HTTPException(status_code=401, detail="Invalid or expired token")
 
     return verify_jwt

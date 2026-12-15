@@ -85,7 +85,7 @@ def ensure_key():
 
 def mint(principal: str, ttl: int = 3600) -> str:
     """A signed token for `principal`, valid for `ttl` seconds."""
-    from jose import jwt
+    import jwt
 
     ensure_key()
     now = int(time.time())
