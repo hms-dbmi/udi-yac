@@ -26,11 +26,11 @@ bedrock = [
 ]
 server = [
     "fastapi[standard]>=0.163.1",
-    "python-jose[cryptography]>=3.5.0",
     "python-dotenv>=1.0.0",
     # Already pulled in by fastapi[standard]; declared because ServerConfig
     # imports it directly.
     "pydantic-settings>=2.0",
+    "pyjwt[crypto]>=2.10.1",
 ]
 benchmark = [
     "datasets>=5.0.1",

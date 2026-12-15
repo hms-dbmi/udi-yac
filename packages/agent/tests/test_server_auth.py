@@ -3,12 +3,12 @@
 import base64
 from datetime import datetime, timedelta, timezone
 
+import jwt
 import pytest
 import requests
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from fastapi import HTTPException
-from jose import jwt
 from pydantic import ValidationError
 
 from udiagent.server import auth
@@ -18,6 +18,8 @@ from udiagent.server.config import ServerConfig
 JWKS_URL = "https://idp.example/realms/udi/protocol/openid-connect/certs"
 AUDIENCE = "udi-yac"
 ISSUER = "https://idp.example/realms/udi"
+# 32 bytes: PyJWT warns about a shorter HS256 key.
+SECRET = "a-shared-secret-of-32-bytes-long"
 
 
 def _generate_key():
@@ -82,8 +84,8 @@ def test_secret_and_jwks_url_are_mutually_exclusive():
         pytest.param("HS256", id="symmetric"),
         pytest.param("none", id="none"),
         pytest.param("NONE", id="none-uppercased"),
-        pytest.param("PS256", id="unsupported-by-jose"),
-        pytest.param("EdDSA", id="eddsa-unsupported-by-jose"),
+        pytest.param("PS256", id="pss-not-allowlisted"),
+        pytest.param("EdDSA", id="eddsa-not-allowlisted"),
         pytest.param("", id="empty"),
         pytest.param("   ", id="whitespace-only"),
         pytest.param("RS256; DROP", id="garbage"),
@@ -99,7 +101,7 @@ def test_jwks_url_rejects_algorithms_outside_the_allowlist(algorithm):
 
 @pytest.mark.parametrize("algorithm", ["none", "None", "NONE", "  none  "])
 def test_none_algorithm_is_rejected_in_shared_secret_mode(algorithm):
-    """`none` must never reach jose, in either mode."""
+    """`none` must never reach PyJWT, in either mode."""
     with pytest.raises(ValidationError, match="must not be 'none'"):
         _config(jwt_secret_key="a-secret", jwt_algorithm=algorithm)
 
@@ -355,6 +357,33 @@ def test_invalid_claims_are_rejected(verify, claims):
     assert excinfo.value.status_code == 401
 
 
+def test_token_issued_slightly_in_the_future_is_accepted(verify):
+    """IdP clock skew: PyJWT would reject an `iat` a second ahead of ours."""
+    future = datetime.now(timezone.utc) + timedelta(seconds=30)
+    assert verify(f"Bearer {_sign(IDP_KEY, iat=future)}")["sub"] == "test-user"
+
+
+def test_key_of_another_type_in_the_set_is_skipped(verify, idp):
+    """An EC key alongside the RSA one: a kid-less token tries it and moves on,
+    and a token naming it is a 401, not a TypeError out of PyJWT."""
+    ec_jwk = jwt.algorithms.ECAlgorithm.to_jwk(
+        ec.generate_private_key(ec.SECP256R1()).public_key(), as_dict=True
+    )
+    idp["jwks"] = {"keys": [{**ec_jwk, "kid": "ec-key"}, *idp["jwks"]["keys"]]}
+
+    assert verify(f"Bearer {_sign(IDP_KEY, kid=None)}")["sub"] == "test-user"
+    with pytest.raises(HTTPException) as excinfo:
+        verify(f"Bearer {_sign(IDP_KEY, kid='ec-key')}")
+    assert excinfo.value.status_code == 401
+
+
+def test_jwks_without_usable_keys_is_a_503(verify, idp):
+    idp["jwks"] = {"keys": [{"kty": "nope"}]}
+    with pytest.raises(HTTPException) as excinfo:
+        verify(f"Bearer {_sign(IDP_KEY)}")
+    assert excinfo.value.status_code == 503
+
+
 def test_token_signed_by_another_key_is_rejected(verify):
     with pytest.raises(HTTPException) as excinfo:
         verify(f"Bearer {_sign(OTHER_KEY)}")
@@ -446,11 +475,11 @@ def test_config_defaults_to_shared_secret_when_no_jwks_url(monkeypatch):
 
 def test_shared_secret_token_still_verifies():
     verify = make_verify_jwt(
-        secret_key="a-secret",
+        secret_key=SECRET,
         algorithm="HS256",
         insecure_dev_mode=False,
     )
-    token = jwt.encode({"sub": "test-user"}, "a-secret", algorithm="HS256")
+    token = jwt.encode({"sub": "test-user"}, SECRET, algorithm="HS256")
     assert verify(f"Bearer {token}")["sub"] == "test-user"
 
     with pytest.raises(HTTPException) as excinfo:
@@ -464,11 +493,11 @@ def test_shared_secret_mode_never_contacts_a_jwks_endpoint(monkeypatch):
 
     monkeypatch.setattr(requests, "get", fail)
     verify = make_verify_jwt(
-        secret_key="a-secret",
+        secret_key=SECRET,
         algorithm="HS256",
         insecure_dev_mode=False,
     )
-    token = jwt.encode({"sub": "test-user"}, "a-secret", algorithm="HS256")
+    token = jwt.encode({"sub": "test-user"}, SECRET, algorithm="HS256")
     assert verify(f"Bearer {token}")["sub"] == "test-user"
 
 

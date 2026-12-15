@@ -23,10 +23,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _PACKAGE_ROOT = Path(__file__).resolve().parents[3]
 
-# Signature algorithms python-jose can actually verify, canonical spelling
-# keyed by uppercase form so a lowercased env value still resolves to the
-# spelling jose matches the token header against. It has no PS* or EdDSA
-# backend, so nothing else belongs here.
+# Signature algorithms the server accepts, canonical spelling keyed by
+# uppercase form so a lowercased env value still resolves to the spelling PyJWT
+# matches the token header against. PyJWT can also verify PS* and EdDSA; add
+# them here if an identity provider needs one.
 _SIGNATURE_ALGORITHMS = {
     alg.upper(): alg
     for alg in (
@@ -403,9 +403,9 @@ class ServerConfig(BaseSettings):
                     "verify JWTs."
                 )
             if not self.jwt_jwks_url and self.jwt_algorithm.lower() == "none":
-                # jose already refuses `none`, but a signature-less algorithm
-                # is worth turning away at startup rather than per-request.
-                # In JWKS mode the allowlist below already covers it.
+                # PyJWT already refuses `none` with a key, but a signature-less
+                # algorithm is worth turning away at startup rather than
+                # per-request. In JWKS mode the allowlist below covers it.
                 errors.append(
                     "JWT_ALGORITHM must not be 'none' — that would accept "
                     "unsigned tokens. Set it to the algorithm your tokens are "
