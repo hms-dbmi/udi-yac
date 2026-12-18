@@ -96,6 +96,7 @@ export function useChatApi(config: QueryConfig, options: UseChatApiOptions = {})
       const agentDashboard = agentDashboardState(
         dashboardStore.getState(),
         memoryBankStore.getState(),
+        plugins,
       );
       const hadUserKey = !!config.openAiKey;
       const startedAt = performance.now();

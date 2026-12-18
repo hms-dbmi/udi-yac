@@ -1033,7 +1033,7 @@
               }
             ],
             "title": "Dashboard",
-            "description": "The charts on the dashboard, in order, and those closed into the memory bank, by the key `\"{message index}-{tool call index}\"` of the call that made each: `{open: [{key, tableView?, sortByTotal?}], closed: [key]}` (see `udiagent.dashboard`)."
+            "description": "The cards on the dashboard, in order, and the charts closed into the memory bank, by the key `\"{message index}-{tool call index}\"` of the call that made each: `{open: [{key, tableView?, sortByTotal?, view?}], closed: [key]}`. `view` marks a plugin card, `{plugin, tool, args, title?}` (see `udiagent.dashboard`)."
           },
           "issueReporting": {
             "type": "boolean",

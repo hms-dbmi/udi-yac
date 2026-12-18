@@ -176,6 +176,11 @@ by where its call sits in the history it sent (`"{message}-{tool call}"`), and
 explain prompts state the result under "Current dashboard". A client that sends
 no dashboard gets "treat every chart as open".
 
+Plugin cards come in the same list, marked with `view`: the plugin's label, the
+tool and arguments that opened the card, and the title of one a plugin opened
+itself. The prompt lists them after the charts, as views the agent can see but
+not close, restore or replace.
+
 ## Chart history
 
 The client echoes every earlier chart back in the history with its full spec.

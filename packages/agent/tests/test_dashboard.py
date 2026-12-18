@@ -57,9 +57,10 @@ def test_normalize_maps_keys_and_drops_what_it_cannot_place():
             {"chart_id": "chart_1", "key": "1-1", "table_view": False, "sort_by_total": True},
         ],
         "closed": [{"chart_id": "chart_2", "key": "3-0"}],
+        "views": [],
     }
     assert normalize_dashboard(None, HISTORY) is None
-    assert normalize_dashboard({"open": "x"}, HISTORY) == {"open": [], "closed": []}
+    assert normalize_dashboard({"open": "x"}, HISTORY) == {"open": [], "closed": [], "views": []}
 
 
 def test_describe_lists_open_charts_in_order_then_closed_ones():
@@ -78,6 +79,47 @@ def test_describe_lists_open_charts_in_order_then_closed_ones():
     )
     assert describe_dashboard({"open": [], "closed": []}) == "No charts are open."
     assert "every chart" in describe_dashboard(None)
+
+
+#: A plugin card the agent opened, one a plugin opened itself, and a malformed one.
+VIEWS = [
+    {"key": "1-0", "view": {"plugin": "Patient timelines", "tool": "chronicle_timeline",
+                            "args": {"view": "km"}}},
+    {"key": "3-1"},
+    {"key": "plugin-a", "view": {"plugin": "Patient timelines", "tool": "chronicle_event",
+                                 "args": {"patient_id": "C1"}, "title": "C1 · Surgery"}},
+    {"key": "plugin-b", "view": {"tool": "no_plugin_label"}},
+]
+
+
+def test_plugin_cards_are_listed_apart_from_the_charts_the_agent_acts_on():
+    dashboard = normalize_dashboard({"open": VIEWS, "closed": []}, HISTORY)
+    # "1-0" sits on a message with no chart, so only its view places it.
+    assert dashboard["open"] == [
+        {"chart_id": "chart_3", "key": "3-1", "table_view": False, "sort_by_total": False}
+    ]
+    assert dashboard["views"] == [
+        {"plugin": "Patient timelines", "tool": "chronicle_timeline", "args": {"view": "km"},
+         "title": None},
+        {"plugin": "Patient timelines", "tool": "chronicle_event", "args": {"patient_id": "C1"},
+         "title": "C1 · Surgery"},
+    ]
+    assert describe_dashboard(dashboard).splitlines()[-3:] == [
+        "Plugin views open, in dashboard order. You cannot close, restore or replace these; "
+        "calling a view's tool again opens another card:",
+        '- Patient timelines (chronicle_timeline), arguments: {"view": "km"}',
+        '- "C1 · Surgery", a Patient timelines card (chronicle_event), arguments: '
+        '{"patient_id": "C1"}',
+    ]
+
+
+def test_update_dashboard_cannot_close_a_plugin_card():
+    result = _act(
+        ("UpdateDashboard", {"message": "Closed it.", "close": ["chart_1"], "restore": []}),
+        dashboard={"open": VIEWS[:1], "closed": []},
+    )
+    [call] = result.tool_calls
+    assert call["arguments"]["close"] == []
 
 
 def _orchestrator():
