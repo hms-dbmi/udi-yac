@@ -49,7 +49,7 @@ export interface UDIPluginCohort {
    * For a `split_by` cohort, the filter that selects its group (pass it to
    * `onFilter` to narrow the tab to this cohort). Absent on `all`.
    */
-  filter?: UDIPluginFilter;
+  filter?: UDIPluginColumnFilter;
 }
 
 /** A query a plugin runs against the loaded data, by entity name. */
@@ -62,8 +62,23 @@ export interface UDIPluginQuery {
 /** What a column filter keeps: a list of values, or an inclusive range. */
 export type UDIPluginFilterValue = { values: string[] } | { range: [number, number] };
 
-/** One of the tab's column filters, as a plugin reads it. */
-export type UDIPluginFilter = { entity: string; field: string } & UDIPluginFilterValue;
+/** What one column is filtered to: what `onFilter` sets, and a cohort's `filter`. */
+export type UDIPluginColumnFilter = { entity: string; field: string } & UDIPluginFilterValue;
+
+/** One of the tab's filters, as a plugin reads it. */
+export type UDIPluginFilter = UDIPluginColumnFilter & {
+  /**
+   * Who set it last: the agent (`chat`), a chart click or brush (`chart`), a
+   * plugin view's `onFilter` (`plugin`), or the embedding page (`host`).
+   */
+  origin: 'chat' | 'chart' | 'plugin' | 'host';
+  /**
+   * The embedding page's own filter (its `filters` prop, `separate` mode):
+   * `onFilter` can neither change nor remove it, and it applies on top of
+   * whatever `onFilter` sets on the same column. Show it as fixed.
+   */
+  readOnly?: true;
+};
 
 /** What a plugin's component receives when the agent opens its view. */
 export interface UDIPluginProps {
@@ -91,16 +106,19 @@ export interface UDIPluginProps {
   /** The chat's palette, for colors that match the charts. */
   palette: UDIPalette;
   /**
-   * The tab's filters, one entry per filtered column (all-inclusive ones left
-   * out), whoever set them: show them in your controls, so those follow the
-   * tab when a filter changes elsewhere.
+   * The tab's filters, all-inclusive ones left out, whoever set them: show
+   * them in your controls, so those follow the tab when a filter changes
+   * elsewhere. A column has at most one entry `onFilter` acts on, and may
+   * also have `readOnly` ones from the embedding page.
    */
   filters: UDIPluginFilter[];
   /**
    * Set the tab's filter on one column, as a chart click does: it filters
    * every chart, shows as a chip and a chat card, and narrows `cohorts`
-   * (yours too). `null` removes the filter this view made. Table names match
-   * as in `query`; a column the package lacks is ignored.
+   * (yours too). The last write wins, whoever made the filter before. `null`
+   * takes the column's filter off, whoever set it: one made in the chat stays
+   * as an empty "All" chip, others go. It never touches a `readOnly` entry.
+   * Table names match as in `query`; a column the package lacks is ignored.
    */
   onFilter: (entity: string, field: string, keep: UDIPluginFilterValue | null) => void;
   /**

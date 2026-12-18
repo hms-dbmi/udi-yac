@@ -1,4 +1,4 @@
-import type { UDIPluginCohort, UDIPluginFilter } from '@/types/plugins';
+import type { UDIPluginCohort, UDIPluginColumnFilter } from '@/types/plugins';
 import { groupingLabels, stratumLabel, type Grouping } from './grouping';
 
 /**
@@ -40,7 +40,7 @@ export function splitCohorts(
     if (!byLabel.has(label)) byLabel.set(label, new Set());
     byLabel.get(label)!.add(key);
   }
-  const filterOf = (label: string): UDIPluginFilter | undefined => {
+  const filterOf = (label: string): UDIPluginColumnFilter | undefined => {
     if (!column) return undefined;
     const range = rangeOf.get(label);
     if (range) return { ...column, range };

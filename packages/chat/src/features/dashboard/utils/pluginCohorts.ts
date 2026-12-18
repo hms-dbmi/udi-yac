@@ -244,8 +244,9 @@ async function splitByColumn(
 }
 
 /**
- * The tab's filters as a plugin reads them: what the agent is told, one entry
- * per filtered column, all-inclusive ones left out.
+ * The tab's filters as a plugin reads them: what the agent is told, each with
+ * who set it, all-inclusive ones left out. A separate host filter is its own
+ * `readOnly` entry, beside any column filter on the same column.
  */
 export function pluginFilters(stores: TabStores): UDIPluginFilter[] {
   const dp = stores.dataPackage.getState();
@@ -259,11 +260,16 @@ export function pluginFilters(stores: TabStores): UDIPluginFilter[] {
     [],
     dp.dimensionLinks,
   );
-  return entries.flatMap(({ entity, field, pointValues, intervalRange }): UDIPluginFilter[] => {
-    if (pointValues?.length) return [{ entity, field, values: pointValues }];
-    if (intervalRange) return [{ entity, field, range: [intervalRange.min, intervalRange.max] }];
-    return [];
-  });
+  return entries.flatMap(
+    ({ entity, field, origin, readOnly, pointValues, intervalRange }): UDIPluginFilter[] => {
+      const who = { origin, ...(readOnly ? { readOnly: true as const } : {}) };
+      if (pointValues?.length) return [{ entity, field, values: pointValues, ...who }];
+      if (intervalRange) {
+        return [{ entity, field, range: [intervalRange.min, intervalRange.max], ...who }];
+      }
+      return [];
+    },
+  );
 }
 
 /**

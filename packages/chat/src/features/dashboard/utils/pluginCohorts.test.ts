@@ -171,11 +171,77 @@ describe('applyPluginFilter', () => {
     expect(df.filterOrigins['col:Demographics.gender']).toBe('plugin');
     expect(df.brushAnchors['col:Demographics.gender']).toBe(4);
     expect(pluginFilters(s)).toEqual([
-      { entity: 'Demographics', field: 'gender', values: ['Female'] },
+      { entity: 'Demographics', field: 'gender', values: ['Female'], origin: 'plugin' },
     ]);
 
     applyPluginFilter(s, 'Demographics', 'gender', null, 5);
     expect(pluginFilters(s)).toEqual([]);
+  });
+
+  const hostGender = { id: 'g', dataSourceKey: 'Demographics', type: 'point' as const };
+  const male = { ...hostGender, selection: { gender: ['Male'] } };
+
+  it('works on top of a separate host filter on the same column, never on it', () => {
+    const s = stores();
+    s.dataFilters.getState().applyExternalFilters([male]);
+    const host = {
+      entity: 'Demographics',
+      field: 'gender',
+      values: ['Male'],
+      origin: 'host',
+      readOnly: true,
+    };
+    expect(pluginFilters(s)).toEqual([host]);
+
+    applyPluginFilter(s, 'Demographics', 'gender', { values: ['Female'] }, 1);
+    expect(pluginFilters(s)).toEqual([
+      host,
+      { entity: 'Demographics', field: 'gender', values: ['Female'], origin: 'plugin' },
+    ]);
+
+    // Taking the plugin's filter off leaves the host's in place.
+    applyPluginFilter(s, 'Demographics', 'gender', null, 2);
+    expect(pluginFilters(s)).toEqual([host]);
+    applyPluginFilter(s, 'Demographics', 'gender', null, 3);
+    expect(pluginFilters(s)).toEqual([host]);
+  });
+
+  it('replaces or clears a shared host filter, which reads as writable', () => {
+    const s = stores();
+    s.dataFilters.getState().applyExternalFilters([male], 'shared');
+    expect(pluginFilters(s)).toEqual([
+      { entity: 'Demographics', field: 'gender', values: ['Male'], origin: 'host' },
+    ]);
+
+    applyPluginFilter(s, 'Demographics', 'gender', { values: ['Female'] }, 1);
+    expect(pluginFilters(s)).toEqual([
+      { entity: 'Demographics', field: 'gender', values: ['Female'], origin: 'plugin' },
+    ]);
+
+    const t = stores();
+    t.dataFilters.getState().applyExternalFilters([male], 'shared');
+    applyPluginFilter(t, 'Demographics', 'gender', null, 1);
+    expect(pluginFilters(t)).toEqual([]);
+  });
+
+  it('clears a chat filter on the column, leaving its chip as All', () => {
+    const s = stores();
+    s.dataFilters.getState().setFilter('col:Demographics.gender', {
+      dataSourceKey: 'Demographics',
+      type: 'point',
+      selection: { gender: ['Male'] },
+    });
+    expect(pluginFilters(s)).toEqual([
+      { entity: 'Demographics', field: 'gender', values: ['Male'], origin: 'chat' },
+    ]);
+
+    applyPluginFilter(s, 'Demographics', 'gender', null, 1);
+    expect(pluginFilters(s)).toEqual([]);
+    expect(s.dataFilters.getState().dataSelections['col:Demographics.gender']).toEqual({
+      dataSourceKey: 'Demographics',
+      type: 'point',
+      selection: { gender: [] },
+    });
   });
 
   it('ignores a column the package lacks', () => {
