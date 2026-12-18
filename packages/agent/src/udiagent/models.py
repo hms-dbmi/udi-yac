@@ -92,10 +92,11 @@ class YACCompletionRequest(BaseModel):
     # None from older clients; the prompt then treats every chart as open.
     dashboard: dict | None = Field(
         default=None,
-        description="The charts on the dashboard, in order, and those closed into "
-        'the memory bank, by the key `"{message index}-{tool call index}"` of the '
-        "call that made each: `{open: [{key, tableView?, sortByTotal?}], closed: "
-        "[key]}` (see `udiagent.dashboard`).",
+        description="The cards on the dashboard, in order, and the charts closed "
+        'into the memory bank, by the key `"{message index}-{tool call index}"` of '
+        "the call that made each: `{open: [{key, tableView?, sortByTotal?, view?}], "
+        "closed: [key]}`. `view` marks a plugin card, `{plugin, tool, args, title?}` "
+        "(see `udiagent.dashboard`).",
     )
     issueReporting: bool = Field(
         default=False,
