@@ -332,11 +332,15 @@ a new tab, when the agent opens one in the same reply). A plugin component (`UDI
   per table (the agent grants up to the backend's `maxRowCap`) and rejects when a table has more,
   rather than return part of it; a table the package lacks rejects with a `MissingTableError`.
 - **`palette`**: the chat's colors.
-- **`filters`**: the tab's column filters, one entry per filtered column (`{entity, field, values}`
-  or `{entity, field, range}`), whoever set them, so the view's controls can follow the tab.
+- **`filters`**: the tab's filters (`{entity, field, values}` or `{entity, field, range}`), so the
+  view's controls can follow the tab. Each carries its `origin` (`chat`, `chart`, `plugin` or
+  `host`). A host filter in the default `separate` mode is also `readOnly: true`: `onFilter` can't
+  change or remove it, and it applies on top of the column's filter, so show it as fixed.
 - **`onFilter(entity, field, keep)`**: set the tab's filter on a column, as a chart click does: it
   filters every chart, shows as a chip and a chat card, and narrows `cohorts`, the view's own
-  included. Its origin is `plugin`; `null` removes it.
+  included. Its origin is `plugin`, and the last write wins. `null` takes the column's filter off,
+  whoever set it (one made in the chat stays as an empty "All" chip); it never touches a
+  `readOnly` one.
 - **`openCard(tool, args, title?)`**: open another card for one of the plugin's tools, chart-sized
   and right after this one, such as a detail card for something clicked in the view. The same tool
   and arguments again scroll to the open card. The card is saved with the session like any other.

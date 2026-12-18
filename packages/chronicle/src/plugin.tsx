@@ -7,7 +7,7 @@ import { deriveTrack } from './story/states';
 import { ANCHORS, type AnchorId } from './story/multi';
 import type { Endpoint } from './story/km';
 import type { ChronicleCohort } from './story/arms';
-import type { ColumnFilter, OnFilter } from './story/filters';
+import type { ColumnFilter, HostFilter, OnFilter } from './story/filters';
 
 /*
  * The udi-yac plugin. Typed structurally rather than imported from udi-yac, so
@@ -29,7 +29,7 @@ interface PluginProps {
   cohorts: PluginCohort[];
   query: (spec: { source: string | string[] }) => Promise<Record<string, unknown>[]>;
   palette: { category?: unknown };
-  filters: ColumnFilter[];
+  filters: HostFilter[];
   onFilter: OnFilter;
   openCard?: (tool: string, args: Record<string, unknown>, title?: string) => void;
 }

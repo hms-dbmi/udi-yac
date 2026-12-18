@@ -6,7 +6,13 @@ import { DAYS_PER_YEAR } from '../core';
 import { COURSE_STYLE } from '../story/courses';
 import { INK, INK_SOFT, MARKER, PD, RT, SURG, TX, base, diamond, triangle } from '../rough/pen';
 import { Legend } from './Legend';
-import { filteredValue, isFilteredTo, toggleFilter, type HostFilters } from '../story/filters';
+import {
+  filteredValue,
+  isFilteredTo,
+  lockedValue,
+  toggleFilter,
+  type HostFilters,
+} from '../story/filters';
 import {
   ANCHORS,
   METRICS,
@@ -163,6 +169,11 @@ export function MultiPatient({
     }),
     [hostFilterList, diagnosisColumn, dataCohortColumn, localFilter],
   );
+  // The page's own filter on a picker's column fixes it: onFilter can't change it.
+  const locked = {
+    diagnosis: lockedValue(hostFilterList ?? [], diagnosisColumn),
+    dataCohort: lockedValue(hostFilterList ?? [], dataCohortColumn),
+  };
   const pick = (key: keyof CohortFilter, value: string) => {
     const column = key === 'diagnosis' ? diagnosisColumn : dataCohortColumn;
     if (hostFilters && column)
@@ -518,30 +529,43 @@ export function MultiPatient({
             <label>
               diagnosis
               <select
-                value={filter.diagnosis}
-                disabled={lockDiagnosis}
+                value={locked.diagnosis ?? filter.diagnosis}
+                disabled={lockDiagnosis || locked.diagnosis != null}
                 onChange={(e) => pick('diagnosis', e.target.value)}
               >
-                <option value="all">all</option>
-                {diagnoses.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
+                {locked.diagnosis != null ? (
+                  <option value={locked.diagnosis}>{locked.diagnosis} · set by the page</option>
+                ) : (
+                  <>
+                    <option value="all">all</option>
+                    {diagnoses.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </>
+                )}
               </select>
             </label>
             <label>
               cohort
               <select
-                value={filter.dataCohort}
+                value={locked.dataCohort ?? filter.dataCohort}
+                disabled={locked.dataCohort != null}
                 onChange={(e) => pick('dataCohort', e.target.value)}
               >
-                <option value="all">all</option>
-                {dataCohorts.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
+                {locked.dataCohort != null ? (
+                  <option value={locked.dataCohort}>{locked.dataCohort} · set by the page</option>
+                ) : (
+                  <>
+                    <option value="all">all</option>
+                    {dataCohorts.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </>
+                )}
               </select>
             </label>
             <label>

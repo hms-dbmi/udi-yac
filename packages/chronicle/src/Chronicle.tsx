@@ -16,7 +16,7 @@ import {
   columnOf,
   isFilteredTo,
   toggleFilter,
-  type ColumnFilter,
+  type HostFilter,
   type OnFilter,
 } from './story/filters';
 
@@ -40,7 +40,7 @@ export interface ChronicleProps {
   /** The title and the "what the drawing assumes" footer. Default true. */
   chrome?: boolean;
   /** The host's filters, so the controls that set them show what is in place. */
-  filters?: readonly ColumnFilter[];
+  filters?: readonly HostFilter[];
   /**
    * Set a host filter (a udi-yac plugin's `onFilter`). Given, the patient
    * view can filter to its patient, the multi-patient diagnosis and cohort
